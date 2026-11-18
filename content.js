@@ -51,6 +51,16 @@
     document.addEventListener('DOMContentLoaded', syncFab, { once: true });
   }
 
+  // 首次进入页面时明确告知入口位置，避免用户找不到浮标（每个标签页只提示一次）
+  try {
+    if (!sessionStorage.getItem('pt_ready_shown')) {
+      sessionStorage.setItem('pt_ready_shown', '1');
+      setTimeout(function () {
+        showToast('只要文字已就绪 · 浮标在页面右下角', 'ok');
+      }, 900);
+    }
+  } catch (e) { /* 无痕模式或禁用存储时静默跳过 */ }
+
   function saveLast(text) {
     if (!text) return;
     try { chrome.storage.local.set({ pt_last: text }); } catch (e) { /* ignore */ }
@@ -187,23 +197,21 @@
     '.wrap{position:fixed;right:18px;bottom:18px;display:flex;align-items:center;gap:8px;',
     'pointer-events:none;',
     'font:12px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}',
-    '.fab{width:44px;height:44px;padding:0;border:0;border-radius:50%;cursor:pointer;',
+    '.fab{width:52px;height:52px;padding:0;border:0;border-radius:50%;cursor:pointer;',
     'background:linear-gradient(135deg,#4f6bff,#7c4dff);color:#fff;',
-    'font:700 18px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;',
-    'box-shadow:0 6px 18px rgba(79,107,255,.38);opacity:.65;pointer-events:auto;',
+    'font:700 21px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;',
+    'box-shadow:0 6px 18px rgba(79,107,255,.45);opacity:1;pointer-events:auto;',
     'transition:opacity .18s,transform .18s,box-shadow .18s}',
-    '.fab:hover{opacity:1;transform:translateY(-2px);box-shadow:0 9px 24px rgba(79,107,255,.5)}',
-    '.wrap.active .fab{opacity:1;transform:scale(1.06)}',
-    '.label{padding:7px 11px;border-radius:8px;background:#18233a;color:#fff;',
-    'font-size:11.5px;white-space:nowrap;opacity:0;transform:translateX(6px);',
-    'transition:opacity .16s,transform .16s;pointer-events:none;',
-    'box-shadow:0 6px 18px rgba(15,23,42,.2)}',
-    '.wrap:hover .label{opacity:1;transform:translateX(0)}',
-    '.hide{position:absolute;top:-7px;right:-7px;width:20px;height:20px;padding:0;',
-    'border:0;border-radius:50%;background:#fff;color:#667085;cursor:pointer;',
-    'font:14px/18px Arial,sans-serif;text-align:center;opacity:0;pointer-events:auto;',
-    'box-shadow:0 2px 8px rgba(15,23,42,.22);transition:opacity .16s}',
-    '.wrap:hover .hide{opacity:1}'
+    '.fab:hover{transform:translateY(-2px);box-shadow:0 9px 24px rgba(79,107,255,.6)}',
+    '.wrap.active .fab{transform:scale(1.06)}',
+    '.label{padding:7px 11px;border-radius:8px;background:#fff;color:#4f46b8;',
+    'border:1px solid #d8dcf5;font-size:12px;font-weight:600;white-space:nowrap;',
+    'opacity:1;transform:translateX(0);pointer-events:none;',
+    'box-shadow:0 4px 14px rgba(15,23,42,.14)}',
+    '.hide{position:absolute;top:-7px;right:-7px;width:22px;height:22px;padding:0;',
+    'border:1px solid #d8dcf5;border-radius:50%;background:#fff;color:#667085;cursor:pointer;',
+    'font:14px/18px Arial,sans-serif;text-align:center;opacity:1;pointer-events:auto;',
+    'box-shadow:0 2px 8px rgba(15,23,42,.22)}'
   ].join('');
 
   function createFab() {
