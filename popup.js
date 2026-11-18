@@ -26,6 +26,21 @@
     $('badge').textContent = kind === 'error' ? '失败' : kind === 'warn' ? '提示' : '就绪';
   }
 
+  // 文本框宽 372px，高度随内容在 180–280px 展开（约 1.6:1 的舒展比例），
+  // 上限保证整块面板不超过浏览器弹窗的约 600px 可视高度，不出现外层滚动条
+  function autoGrowTextarea(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(Math.max(el.scrollHeight, 180), 280) + 'px';
+  }
+
+  function setText(value) {
+    var el = $('text');
+    el.value = value || '';
+    autoGrowTextarea(el);
+  }
+
+  $('text').addEventListener('input', function () { autoGrowTextarea(this); });
+
   function toast(message, isError) {
     var el = $('toast');
     el.textContent = message;
@@ -47,7 +62,7 @@
 
   function render(result, cached, autoCopy) {
     var token = ++renderToken;
-    $('text').value = result.text || '';
+    setText(result.text || '');
     $('stats').textContent = statsLine(result.stats);
     if (autoCopy && uiSettings.autoCopy && !cached && result.text) {
       setStatus('正在复制…');
@@ -108,45 +123,7 @@
     });
   });
 
-  /* ---------------- 一键直达设置 ---------------- */
-
-  function syncUISettings() {
-    Array.prototype.forEach.call(document.querySelectorAll('[data-ui]'), function (el) {
-      el.checked = !!uiSettings[el.getAttribute('data-ui')];
-    });
-  }
-
-  function loadUISettings(done) {
-    try {
-      chrome.storage.local.get({ pt_ui: null }, function (res) {
-        var v = res && res.pt_ui;
-        if (v && typeof v === 'object') {
-          if (typeof v.autoCopy === 'boolean') uiSettings.autoCopy = v.autoCopy;
-          if (typeof v.floatingButton === 'boolean') uiSettings.floatingButton = v.floatingButton;
-        }
-        syncUISettings();
-        if (done) done();
-      });
-    } catch (e) {
-      syncUISettings();
-      if (done) done();
-    }
-  }
-
-  function saveUISettings() {
-    try { chrome.storage.local.set({ pt_ui: uiSettings }); } catch (e) { /* ignore */ }
-  }
-
-  Array.prototype.forEach.call(document.querySelectorAll('[data-ui]'), function (el) {
-    el.addEventListener('change', function () {
-      var key = el.getAttribute('data-ui');
-      uiSettings[key] = el.checked;
-      saveUISettings();
-      toast(key === 'autoCopy'
-        ? (el.checked ? '已开启：点图标自动复制' : '已关闭：点图标不再自动复制')
-        : (el.checked ? '已开启：页面浮动图标' : '已关闭：页面浮动图标'));
-    });
-  });
+  /* 点图标自动复制、页面浮动图标为固定默认行为，不提供开关 */
 
   /* ---------------- GitHub 更新检查 ---------------- */
 
@@ -240,7 +217,7 @@
         if (res && res.pt_last) {
           render({ text: res.pt_last, stats: null }, true, false);
         } else {
-          $('text').value = '';
+          setText('');
           $('stats').textContent = '—';
           setStatus(reason, 'error');
         }
@@ -274,7 +251,7 @@
       var url = tab.url || '';
       if (/^(chrome|sogou|edge|about|devtools|chrome-extension|extension):/i.test(url)) {
         setStatus('浏览器内部页面不支持内容脚本，请到普通网页使用', 'error');
-        $('text').value = '';
+        setText('');
         $('stats').textContent = '—';
         return;
       }
@@ -364,9 +341,7 @@
 
   /* ---------------- 启动 ---------------- */
 
-  loadUISettings(function () {
-    loadOptions(function () { refresh(true, true); });
-  });
+  loadOptions(function () { refresh(true, true); });
   $('update-status').textContent = '当前 v' + currentVersion();
   checkUpdate(false);
 })();

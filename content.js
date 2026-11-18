@@ -24,11 +24,8 @@
   /* ---------------- 配置 ---------------- */
 
   try {
-    chrome.storage.local.get({ pt_options: null, pt_ui: null }, function (res) {
+    chrome.storage.local.get({ pt_options: null }, function (res) {
       if (res && res.pt_options) cachedOptions = PT.mergeOptions(res.pt_options);
-      if (res && res.pt_ui && typeof res.pt_ui.floatingButton === 'boolean') {
-        uiSettings.floatingButton = res.pt_ui.floatingButton;
-      }
       syncFab();
     });
   } catch (e) { /* 存储不可用时用默认值 */ }
@@ -37,11 +34,6 @@
     chrome.storage.onChanged.addListener(function (changes, area) {
       if (area !== 'local') return;
       if (changes.pt_options) cachedOptions = PT.mergeOptions(changes.pt_options.newValue);
-      if (changes.pt_ui) {
-        var v = changes.pt_ui.newValue;
-        uiSettings.floatingButton = !(v && v.floatingButton === false);
-        syncFab();
-      }
     });
   } catch (e) { /* ignore */ }
 
