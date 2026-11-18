@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Just Text · 只要文字",
   "short_name": "只要文字",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "选中网页文章，一键只保留纯文本：清除字体、颜色、链接、图片、脚本与样式。支持搜狗、Edge、Chrome 等 Chromium 浏览器。",
   "author": "hexoblog-web-site",
   "homepage_url": "https://github.com/hexoblog-web-site/just-text",

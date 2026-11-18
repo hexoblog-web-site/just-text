@@ -4,10 +4,21 @@ html, body {
   margin: 0;
   padding: 0;
   width: 400px;
+  /* 固定 588px（低于 Chromium 弹窗 600px 上限），永远不出现外层滚动条 */
+  height: 588px;
+  overflow: hidden;
   background: #f6f8fc;
   color: #1f2937;
   font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
 }
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 除文本框外都按内容高度固定，剩余空间全部给文本框 */
+body > * { flex: 0 0 auto; }
 
 .head {
   display: flex;
@@ -68,10 +79,11 @@ html, body {
 
 textarea {
   display: block;
+  flex: 1 1 auto;
   width: calc(100% - 28px);
-  height: 180px;
-  min-height: 180px;
-  max-height: 280px;
+  height: auto;
+  min-height: 0;
+  max-height: none;
   overflow-y: auto;
   margin: 0 14px;
   padding: 11px 12px;
@@ -80,7 +92,7 @@ textarea {
   background: #fff;
   color: #1f2937;
   font: 12.5px/1.75 "SFMono-Regular", Consolas, "Microsoft YaHei", monospace;
-  resize: vertical;
+  resize: none;
   outline: none;
   white-space: pre-wrap;
   word-break: break-word;
@@ -109,8 +121,8 @@ textarea:focus { border-color: #7d92e8; box-shadow: 0 0 0 3px rgba(79, 107, 255,
 
 .opt-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 8px;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 2px 6px;
   padding: 2px 11px 10px;
 }
 .opt-grid label {

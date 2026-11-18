@@ -26,20 +26,13 @@
     $('badge').textContent = kind === 'error' ? '失败' : kind === 'warn' ? '提示' : '就绪';
   }
 
-  // 文本框宽 372px，高度随内容在 180–280px 展开（约 1.6:1 的舒展比例），
-  // 上限保证整块面板不超过浏览器弹窗的约 600px 可视高度，不出现外层滚动条
-  function autoGrowTextarea(el) {
-    el.style.height = 'auto';
-    el.style.height = Math.min(Math.max(el.scrollHeight, 180), 280) + 'px';
-  }
-
+  // 面板高 588px、flex 布局：文本框自动吃掉剩余空间，展开选项时自动收缩，
+  // 不需要 JS 算高度，也就不会把总高撑过弹窗上限而产生外层滚动条
   function setText(value) {
     var el = $('text');
     el.value = value || '';
-    autoGrowTextarea(el);
+    el.scrollTop = 0;
   }
-
-  $('text').addEventListener('input', function () { autoGrowTextarea(this); });
 
   function toast(message, isError) {
     var el = $('toast');

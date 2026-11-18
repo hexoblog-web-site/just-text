@@ -39,7 +39,7 @@
 
 只要扩展是**用 CRX 安装**（扩展 ID 与签名一致），内核就会自己按时读清单、下载 `updates/just-text.crx` 并**静默安装**，没有确认弹窗。面板的「一键更新」会先调 `chrome.runtime.requestUpdateCheck()` 走这条路，扩展页的「更新」按钮也是同一机制。
 
-> ⚠️ **必须重装一次才生效**：已发布的 v1.2.0 安装包里没有 `update_url`，浏览器根本不会去查更新。用 `just-text.crx`（v1.2.1）重装一次，之后就能原地自动更新。
+> ⚠️ **必须重装一次才生效**：已发布的 v1.2.0 安装包里没有 `update_url`，浏览器根本不会去查更新。用 `just-text.crx`（v1.2.2）重装一次，之后就能原地自动更新。
 
 **② 面板兜底：下载 CRX 安装**
 
@@ -63,12 +63,12 @@ git tag -f vX.Y.Z && git push && git push -f origin vX.Y.Z
 **排查「检查不出来」**
 
 1. 先在仓库目录运行 `node tools/check-update.js`：直接打印后台拿到的结果，能区分「网络不通」和「仓库没版本」。
-2. 输出 `no-tags` / `仓库还没有发布版本` → 远端还是空的。双击父目录的 **`push-to-github.bat`**，推送代码并打 `v1.2.1` 标签；或手动执行：
+2. 输出 `no-tags` / `仓库还没有发布版本` → 远端还是空的。双击父目录的 **`push-to-github.bat`**，推送代码并打 `v1.2.2` 标签；或手动执行：
 
    ```bash
    git push -u origin main
-   git tag -f v1.2.1
-   git push -f origin v1.2.1
+   git tag -f v1.2.2
+   git push -f origin v1.2.2
    ```
 
 3. 输出 `network` / `http403` → 接口不可达或被限流，与仓库内容无关，稍后重试。
