@@ -100,7 +100,11 @@
   var RELEASES_API = 'https://api.github.com/repos/hexoblog-web-site/just-text/releases/latest';
   var TAGS_API = 'https://api.github.com/repos/hexoblog-web-site/just-text/tags';
   var REPO_PAGE = 'https://github.com/hexoblog-web-site/just-text';
-  var CRX_URL = 'https://raw.githubusercontent.com/hexoblog-web-site/just-text/main/updates/just-text.crx';
+  // raw.githubusercontent.com 在部分网络（含本机实测）不可达，改造 jsDelivr CDN：
+  // 它按扩展名返回正确 MIME（.xml => text/xml），是浏览器自托管更新能接受的前提。
+  var CDN_BASE = 'https://cdn.jsdelivr.net/gh/hexoblog-web-site/just-text@main';
+  var UPDATE_MANIFEST = CDN_BASE + '/updates.xml';
+  var CRX_URL = CDN_BASE + '/updates/just-text.crx';
   var UPDATE_TTL = 6 * 60 * 60 * 1000;
   var ERROR_TTL = 10 * 60 * 1000;
 
@@ -143,6 +147,44 @@
     }
   }
 
+  /** 拉纯文本（更新清单是 XML，不能走 JSON 解析） */
+  function httpGetText(url, done) {
+    try {
+      if (typeof fetch === 'function') {
+        fetch(url, { method: 'GET', cache: 'no-store' })
+          .then(function (resp) {
+            if (!resp || !resp.ok) {
+              done(null, 'http' + (resp ? resp.status : '?'));
+              return null;
+            }
+            return resp.text();
+          })
+          .then(function (text) {
+            if (text === null || text === undefined) return;
+            done(text, null);
+          })
+          .catch(function () { done(null, 'network'); });
+        return;
+      }
+    } catch (e) { /* 老内核退回 XHR */ }
+
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.onload = function () {
+        if (xhr.status < 200 || xhr.status >= 300) {
+          done(null, 'http' + xhr.status);
+          return;
+        }
+        done(xhr.responseText, null);
+      };
+      xhr.onerror = function () { done(null, 'network'); };
+      xhr.send();
+    } catch (e) {
+      done(null, 'unsupported');
+    }
+  }
+
   function versionArray(v) {
     var m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/i.exec(String(v || ''));
     return m
@@ -175,14 +217,40 @@
       reply(res);
     }
 
+    // 最后一层兜底：直接读自托管更新清单（与浏览器自更新取的是同一个源）
+    function fromManifest(reason) {
+      httpGetText(UPDATE_MANIFEST, function (text, err) {
+        if (err || !text) {
+          finish({
+            ok: false,
+            error: reason || err || 'manifest',
+            message: (reason === 'no-tags' || reason === 'http404')
+              ? '仓库还没有发布版本'
+              : '暂时无法检查更新'
+          });
+          return;
+        }
+        var m = /version\s*=\s*['"]([^'"]+)['"]/i.exec(text);
+        if (!m) {
+          finish({ ok: false, error: 'manifest-invalid', message: '更新清单格式异常' });
+          return;
+        }
+        var latest = m[1];
+        finish({
+          ok: true,
+          latest: latest,
+          hasUpdate: versionNewer(latest, current),
+          url: REPO_PAGE + '/releases',
+          source: 'manifest',
+          cached: false
+        });
+      });
+    }
+
     function fromTags() {
       httpGet(TAGS_API, function (list, err) {
         if (err || !Array.isArray(list) || !list.length) {
-          finish({
-            ok: false,
-            error: err || 'no-tags',
-            message: '仓库还没有发布版本'
-          });
+          fromManifest(err || 'no-tags');
           return;
         }
         var tag = list[0].name || '';
@@ -203,11 +271,8 @@
         // 没发正式 Release 时退回 Git 标签，打一个 vX.Y.Z 标签即可生效
         if (err === 'http404') { fromTags(); return; }
         if (err || !data) {
-          finish({
-            ok: false,
-            error: err || 'empty',
-            message: '检查失败，请稍后重试'
-          });
+          // API 被限流/网络不通时，改用更新清单里的版本号
+          fromManifest(err || 'empty');
           return;
         }
         var tag = data.tag_name || data.name || '';
@@ -346,9 +411,42 @@
     });
   }
 
+  /**
+   * 浏览器原生更新：清单里带 update_url 的 CRX 安装版，可以让内核自己去
+   * 更新清单取版本、下载 CRX 并静默安装 —— 这是真正「点一下就更新」的路径。
+   * 解压版（加载文件夹）没有 update_url，内核不会响应，只能退回手动下载。
+   */
+  function requestNativeUpdate(reply) {
+    var api = null;
+    try { api = chrome.runtime && chrome.runtime.requestUpdateCheck; } catch (e) { api = null; }
+    if (typeof api !== 'function') {
+      reply({ ok: false, error: 'unsupported', message: '当前内核不支持原生更新检查' });
+      return;
+    }
+    try {
+      api.call(chrome.runtime, function (status) {
+        var err = null;
+        try { err = chrome.runtime.lastError; } catch (e) { err = null; }
+        if (err) {
+          reply({ ok: false, error: 'runtime', message: err.message || '原生更新被拒绝' });
+          return;
+        }
+        reply({ ok: true, status: status || 'unknown' });
+      });
+    } catch (e) {
+      reply({ ok: false, error: 'throw', message: '原生更新调用失败' });
+    }
+  }
+
   if (chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
       if (!message) return false;
+      if (message.type === 'PT_NATIVE_UPDATE') {
+        requestNativeUpdate(function (res) {
+          try { sendResponse(res); } catch (e) { /* 面板已关闭 */ }
+        });
+        return true; // 异步回复
+      }
       if (message.type === 'PT_UPDATE_APPLY') {
         applyUpdate(function (res) {
           try { sendResponse(res); } catch (e) { /* 面板已关闭 */ }

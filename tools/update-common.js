@@ -16,7 +16,8 @@ const CRX = path.join(OUT, 'just-text.crx');
 const UPDATE_DIR = path.join(ROOT, 'updates');
 const UPDATE_CRX = path.join(UPDATE_DIR, 'just-text.crx');
 const UPDATE_XML = path.join(ROOT, 'updates.xml');
-const RAW_BASE = 'https://raw.githubusercontent.com/hexoblog-web-site/just-text/main';
+// raw.githubusercontent.com 在部分网络不可达，改用 jsDelivr（按扩展名返回正确 MIME）
+const CDN_BASE = 'https://cdn.jsdelivr.net/gh/hexoblog-web-site/just-text@main';
 const FALLBACK_ID = 'egbikplhkddpajfmpghkcbafkjegmcnp';
 
 function computeExtensionId() {
@@ -38,7 +39,7 @@ function writeUpdateManifest(version) {
     "<?xml version='1.0' encoding='UTF-8'?>",
     "<gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>",
     "  <app appid='" + id + "'>",
-    "    <updatecheck codebase='" + RAW_BASE + "/updates/just-text.crx' version='" + version + "'/>",
+    "    <updatecheck codebase='" + CDN_BASE + "/updates/just-text.crx' version='" + version + "'/>",
     "  </app>",
     "</gupdate>",
     ''
@@ -60,7 +61,7 @@ function publish(version) {
     id: meta.id,
     xml: meta.file,
     crx: UPDATE_CRX,
-    codebase: RAW_BASE + '/updates/just-text.crx'
+    codebase: CDN_BASE + '/updates/just-text.crx'
   };
 }
 

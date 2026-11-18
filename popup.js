@@ -195,7 +195,45 @@
     }
   }
 
+  /** 一键更新：先让内核自己更新（可静默装好），不行再退回下载 CRX */
   function applyUpdate() {
+    var btn = $('update-check');
+    var el = $('update-status');
+    btn.disabled = true;
+    el.className = '';
+    el.textContent = '正在请求浏览器更新…';
+    var fellBack = false;
+    var timer = setTimeout(fallback, 4000); // 内核不回调时别把按钮卡死
+
+    function fallback() {
+      if (fellBack) return;
+      fellBack = true;
+      clearTimeout(timer);
+      downloadUpdate();
+    }
+
+    try {
+      chrome.runtime.sendMessage({ type: 'PT_NATIVE_UPDATE' }, function (res) {
+        var failed = false;
+        try { failed = !!chrome.runtime.lastError; } catch (e) { failed = true; }
+        if (!failed && res && res.ok && res.status === 'update_available') {
+          if (timer) clearTimeout(timer);
+          fellBack = true;
+          btn.disabled = false;
+          pendingUpdate = false;
+          setUpdateButton('检查更新');
+          el.className = 'new';
+          el.textContent = '浏览器已在后台下载新版本，装好后自动生效';
+          return;
+        }
+        fallback();
+      });
+    } catch (e) {
+      fallback();
+    }
+  }
+
+  function downloadUpdate() {
     var btn = $('update-check');
     var el = $('update-status');
     btn.disabled = true;
