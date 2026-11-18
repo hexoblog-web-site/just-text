@@ -50,6 +50,19 @@ test('joinWrappedLines：中文硬换行接回，句末标点不接', () => {
   );
 });
 
+test('混入的 HTML 标签与实体碎片被清除，只留文字', () => {
+  assert.equal(PT.normalizeText('正文<div class="x">文字</div>'), '正文文字');
+  assert.equal(PT.normalizeText('正文&lt;p&gt;文字'), '正文文字');
+  assert.equal(PT.normalizeText('正文<!-- 注释 -->文字'), '正文文字');
+});
+
+test('零散标记与元数据行被剔除', () => {
+  assert.equal(
+    PT.normalizeText('正文\nart\nsrc\nhttps://cdn.example.com/a.png\n结语'),
+    '正文\n结语'
+  );
+});
+
 test('边界输入', () => {
   assert.equal(PT.normalizeText(''), '');
   assert.equal(PT.normalizeText(null), '');

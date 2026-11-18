@@ -37,7 +37,7 @@
     ① 右键 →「只保留文本」→ 复制为纯文本 / 打开纯文本面板 / 在页面里原位净化；<br>
     ② 或点工具栏图标打开面板，切换「清洗选项」观察实时变化；<br>
     ③ 或按 <kbd>Alt+Shift+C</kbd> 直接复制、<kbd>Alt+Shift+V</kbd> 打开面板。<br>
-    <span style="color:#6b7a99">预期结果：字体/颜色/链接/图片/表格边框/广告/页脚全部消失，只剩带段落换行的纯文字。</span><br>
+    <span style="color:#6b7a99">预期结果：字体/颜色/链接/图片/图注/图片说明/代码片段/HTML 零碎/广告/页脚全部消失，只剩带段落换行的文章文字。</span><br>
     <span style="color:#6b7a99">若用 file:// 直接打开本页，请在扩展详情里打开「允许访问文件网址」。</span>
   </div>
 
@@ -69,6 +69,16 @@
     </table>
 
     <p>下面这句中文被网页作者用硬换行强行拆开，<br>开启「合并硬换行断句」后应该能接回成完整的一行。</p>
+
+    <figure>
+      <img alt="示意图：图注和 alt 都不该进入剪贴板"
+           src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='60'%3E%3C/svg%3E">
+      <figcaption>图 1：这是一段图片说明 art，应整块丢弃</figcaption>
+    </figure>
+    <div class="image-caption">图片描述：这张图讲的是……（应被清除）</div>
+
+    <pre><code>function shouldNotCopy() { return 'HTML 代码碎片'; }</code></pre>
+    <p>正文中的字面量 &lt;div class="x"&gt;标签&lt;/div&gt; 会被剥成「标签」两个字，代码本身不复制。</p>
 
     <div class="ad-banner">广告位招租 · 这一段带 ad 类名，默认应被清除</div>
     <div style="display:none">隐藏的推广文字，不应出现在结果里</div>

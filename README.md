@@ -73,6 +73,13 @@
 
 **默认清除**：`script` / `style` / `noscript` / `svg` / `canvas` / `iframe` / 音视频 / 表单控件、`nav` / `header` / `footer` / `aside`、`hidden` / `aria-hidden` / `display:none` 元素、带 `ad` 类名的广告容器；图片默认完全忽略，链接只保留锚文本；块级元素还原为段落分隔，`<br>` 还原为单换行，表格单元格用空格隔开。
 
+**只要文章正文（默认强制，不提供开关）**：
+
+- `pre` / `code` / `kbd` / `samp` / `var` 等代码片段整体丢弃，正文里的代码不会混进来；
+- `figure` / `figcaption` / `caption` 整块丢弃，`class`/`id` 含 `caption`、`description`、`credit`、`alt` 等图片说明容器一并剔除——**不复制图片介绍、图注、alt 或 `art` 之类杂项**；
+- 文本里残留的 `<div class="x">`、`&lt;p&gt;`、HTML 注释、实体字符会被剥成干净文字；
+- 只剩标记残片的整行（如 `art`、`src`、`png`、裸 URL）直接删掉，不进入剪贴板。
+
 **后处理**：`&nbsp;` 转普通空格、去掉零宽字符和软连字符、去行首尾空白、合并连续空格、合并多余空行。
 
 面板里的选项实时生效并自动保存，右键菜单、快捷键、浮动图标同样使用这些设置：
@@ -124,15 +131,15 @@ just-text/
 只需要 Node.js（无第三方依赖）和一个 Chromium 内核浏览器：
 
 ```bash
-npm test          # 字符串归一化单测 8/8 + 两份清单校验
-npm run test:dom  # 真实 Chromium 内核里的 DOM 清洗测试 17/17
+npm test          # 字符串归一化单测 10/10 + 两份清单校验
+npm run test:dom  # 真实 Chromium 内核里的 DOM 清洗测试 19/19
 npm run test:all  # 以上全部
 npm run pack      # 生成 just-text.crx（首次同时生成 just-text.pem），均在父目录
 ```
 
 `tools/run-dom-test.js` 会自动寻找本机 Edge / Chrome / 搜狗浏览器；也可以 `PT_BROWSER="浏览器exe路径" npm run test:dom` 指定。
 
-**验证现状**：JS 语法检查、MV2/MV3 清单完整性、字符串单测 8/8、Edge Chromium 无头 DOM 测试 17/17 全部通过；`--pack-extension` 打包出合法 CRX3，说明清单被内核正式接受。另外用 `--headless=new --load-extension` 加载本扩展访问本地页面，确认内容脚本成功注入并生成 `#pt-fab-host` 浮动图标。DOM 测试覆盖段落换行、内联格式剥离、链接与图片取舍、脚本/样式/隐藏元素清除、`<br>`、列表、表格、导航页脚、广告容器、`&nbsp;` 与零宽字符、段间空行、统计信息、Selection API。
+**验证现状**：JS 语法检查、MV2/MV3 清单完整性、字符串单测 10/10、Edge Chromium 无头 DOM 测试 19/19 全部通过；`--pack-extension` 打包出合法 CRX3，说明清单被内核正式接受。另外用 `--headless=new --load-extension` 加载本扩展访问本地页面，确认内容脚本成功注入并生成 `#pt-fab-host` 浮动图标。DOM 测试覆盖段落换行、内联格式剥离、链接与图片取舍、脚本/样式/隐藏元素清除、代码片段与 HTML 碎片剔除、图注/图片说明整块丢弃、`<br>`、列表、表格、导航页脚、广告容器、`&nbsp;` 与零宽字符、段间空行、统计信息、Selection API。
 
 > 如实说明：搜狗浏览器本体不响应 `--headless`，无法自动驱动测试（实测启动超时），因此没有声称「在搜狗里自动测过」。安装后请用 `demo.html` 手动走一遍完整流程。
 

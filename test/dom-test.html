@@ -98,6 +98,17 @@
     run('保留段间空行',
       '<p>甲</p><p>乙</p>', { maxBlankLines: 1 }, '甲\n\n乙');
 
+    run('代码片段与 HTML 源码碎片不复制',
+      '<p>正文</p><pre>function x(){return 1}</pre><code>console.log()</code>' +
+      '<div>字面量&lt;div class="x"&gt;标签&lt;/div&gt;</div><p>尾段</p>',
+      null, '正文\n字面量标签\n尾段');
+
+    run('图片、图注、图片说明整块剔除',
+      '<p>正文</p><figure><img src="x.png" alt="示意图">' +
+      '<figcaption>图 1：示意图 art</figcaption></figure>' +
+      '<div class="image-caption">这张图讲的是…</div><p>尾段</p>',
+      null, '正文\n尾段');
+
     // 统计信息
     (function () {
       var holder = document.createElement('div');

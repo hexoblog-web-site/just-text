@@ -26,7 +26,9 @@
     appendLinkUrl: false,      // 链接后是否附加地址
     removeZeroWidth: true,     // 去掉零宽字符 / 软连字符
     stripAds: true,            // 去掉明显的广告容器
-    joinWrappedLines: false    // 合并被硬换行拆断的中文句子
+    joinWrappedLines: false,   // 合并被硬换行拆断的中文句子
+    dropCode: true,            // 去掉代码片段 / HTML 源码碎片
+    dropCaptions: true         // 去掉图注、图片说明等非正文信息
   };
 
   /** 完全不含正文文本、需要整体移除的元素 */
@@ -36,13 +38,15 @@
     VIDEO: 1, AUDIO: 1, SOURCE: 1, TRACK: 1, MAP: 1, AREA: 1,
     FORM: 1, INPUT: 1, SELECT: 1, TEXTAREA: 1, BUTTON: 1, OPTION: 1,
     DATALIST: 1, PROGRESS: 1, METER: 1, META: 1, LINK: 1, BASE: 1,
-    NAV: 1, HEADER: 1, FOOTER: 1, ASIDE: 1, MENU: 1, DIALOG: 1
+    NAV: 1, HEADER: 1, FOOTER: 1, ASIDE: 1, MENU: 1, DIALOG: 1,
+    PRE: 1, CODE: 1, KBD: 1, SAMP: 1, VAR: 1, LISTING: 1, XMP: 1,
+    FIGURE: 1, FIGCAPTION: 1, CAPTION: 1, PICTURE: 1
   };
 
   /** 视觉上另起一行的元素，前面补一个换行 */
   var BLOCK_TAGS = {
-    ADDRESS: 1, ARTICLE: 1, BLOCKQUOTE: 1, CAPTION: 1, CENTER: 1, DD: 1,
-    DETAILS: 1, DIV: 1, DL: 1, DT: 1, FIELDSET: 1, FIGCAPTION: 1, FIGURE: 1,
+    ADDRESS: 1, ARTICLE: 1, BLOCKQUOTE: 1, CENTER: 1, DD: 1,
+    DETAILS: 1, DIV: 1, DL: 1, DT: 1, FIELDSET: 1,
     H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, HR: 1, LI: 1, MAIN: 1,
     OL: 1, P: 1, PRE: 1, SECTION: 1, SUMMARY: 1, TABLE: 1, TBODY: 1,
     TFOOT: 1, THEAD: 1, TR: 1, UL: 1
@@ -50,6 +54,11 @@
   };
 
   var AD_RE = /(^|[\s_-])(ad|ads|adbox|advert|advertisement|sponsor|sponsored|ad-container|ad-wrapper)([\s_-]|$)/i;
+  var CAPTION_RE = /(^|[\s_-])(caption|figcaption|image-caption|img-caption|photo-caption|description|image-desc|img-desc|photo-credit|credit|srcset|alt)([\s_-]|$)/i;
+  var MARKUP_RE = /<!--[\s\S]*?-->|<\/?[A-Za-z][^>]{0,300}>|<\?[^>]*\?>|<!\[CDATA\[[\s\S]*?\]\]>/g;
+  var ESCAPED_MARKUP_RE = /&lt;!--[\s\S]*?--&gt;|&lt;\/?[A-Za-z][^&]{0,300}&gt;/g;
+  var ENTITY_RE = /&[A-Za-z#][A-Za-z0-9#]{1,12};/g;
+  var NOISE_LINE_RE = /^(?:(?:https?:\/\/|www\.)\S+|[<>{}#*\/=]{2,}|(?:art|alt|src|href|class|id|style|title|img|div|span|ul|li|br|hr|meta|link|data|png|jpe?g|gif|webp|px|em|rem|vh|vw|url|true|false|null|undefined))$/i;
   var HIDDEN_STYLE_RE = /display\s*:\s*none|visibility\s*:\s*hidden/i;
   var ZERO_WIDTH_RE = /[\u200B-\u200D\u2060\uFEFF\u00AD]/g;
   var SENTENCE_END_RE = /[。！？!?；;：:…）)\]】」』”"'’.]$/;
@@ -86,11 +95,10 @@
         el.getAttribute('aria-hidden') === 'true')) return true;
     var style = (el.getAttribute && el.getAttribute('style')) || '';
     if (HIDDEN_STYLE_RE.test(style)) return true;
-    if (opts.stripAds) {
-      var marker = ((el.getAttribute && el.getAttribute('class')) || '') + ' ' +
-                   ((el.getAttribute && el.getAttribute('id')) || '');
-      if (AD_RE.test(marker)) return true;
-    }
+    var marker = ((el.getAttribute && el.getAttribute('class')) || '') + ' ' +
+                 ((el.getAttribute && el.getAttribute('id')) || '');
+    if (opts.stripAds && AD_RE.test(marker)) return true;
+    if (opts.dropCaptions && CAPTION_RE.test(marker)) return true;
     return false;
   }
 
@@ -178,6 +186,13 @@
     s = s.replace(/\u00A0/g, ' ');      // &nbsp; -> 普通空格
     s = s.replace(/\t/g, ' ');          // 表格分隔 -> 空格
 
+    // 去掉选区里混入的 HTML 源码碎片（转义标签、实体等只保留文字）
+    if (opts.dropCode) {
+      s = s.replace(MARKUP_RE, '')
+           .replace(ESCAPED_MARKUP_RE, '')
+           .replace(ENTITY_RE, '');
+    }
+
     var lines = s.split('\n');
     if (opts.trimLines) {
       lines = lines.map(function (line) { return line.trim(); });
@@ -185,6 +200,11 @@
     if (opts.collapseSpaces) {
       lines = lines.map(function (line) { return line.replace(/ {2,}/g, ' '); });
     }
+
+    // 剔除零散的标记残片与元数据，只留下真正的文章内容
+    lines = lines.filter(function (line) {
+      return line === '' || !NOISE_LINE_RE.test(line);
+    });
 
     if (!opts.keepParagraphBreak) {
       // 全部合并为一行，去掉行与行之间多余的空格
