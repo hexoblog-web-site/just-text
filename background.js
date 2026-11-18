@@ -240,6 +240,44 @@
     });
   }
 
+  /** 等下载真正完成再打开，避免把 404 的网页当成 CRX 交给浏览器 */
+  function waitDownload(id, done) {
+    var finished = false;
+    var timer = null;
+
+    function finish(ok, reason) {
+      if (finished) return;
+      finished = true;
+      if (timer) clearTimeout(timer);
+      try {
+        if (chrome.downloads.onChanged) {
+          chrome.downloads.onChanged.removeListener(onChanged);
+        }
+      } catch (e) { /* ignore */ }
+      done(ok, reason);
+    }
+
+    function onChanged(delta) {
+      if (!delta || delta.id !== id || !delta.state) return;
+      if (delta.state.current === 'complete') finish(true);
+      else if (delta.state.current === 'interrupted') {
+        finish(false, (delta.error && delta.error.current) || 'interrupted');
+      }
+    }
+
+    if (chrome.downloads.onChanged) {
+      chrome.downloads.onChanged.addListener(onChanged);
+    }
+    timer = setTimeout(function () { finish(false, 'timeout'); }, 30000);
+
+    // 有些内核在监听器注册前就下载完了，补查一次当前状态
+    try {
+      chrome.downloads.search({ id: id }, function (items) {
+        if (items && items[0] && items[0].state === 'complete') finish(true);
+      });
+    } catch (e) { /* ignore */ }
+  }
+
   /**
    * 一键更新：检查 -> 下载新版 CRX -> 尝试直接调起浏览器的安装确认。
    * 浏览器安全策略不允许扩展静默替换自身，最后一步需要用户在
@@ -280,19 +318,29 @@
           });
           return;
         }
-        // 尽量直接打开下载好的 CRX，触发浏览器的安装确认
-        try {
-          if (chrome.downloads.open) chrome.downloads.open(id);
-          else if (chrome.downloads.show) chrome.downloads.show(id);
-        } catch (e) { /* 用户可到下载文件夹手动拖入扩展页 */ }
-        reply({
-          ok: true,
-          action: 'downloaded',
-          latest: res.latest,
-          current: res.current,
-          downloadId: id,
-          filename: filename,
-          url: res.url
+        waitDownload(id, function (ok, reason) {
+          if (!ok) {
+            reply({
+              ok: false,
+              message: '下载失败（' + (reason || '未知原因') + '），请到发布页手动下载',
+              url: res.url
+            });
+            return;
+          }
+          // 尽量直接打开下载好的 CRX，触发浏览器的安装确认
+          try {
+            if (chrome.downloads.open) chrome.downloads.open(id);
+            else if (chrome.downloads.show) chrome.downloads.show(id);
+          } catch (e) { /* 用户可到下载文件夹手动拖入扩展页 */ }
+          reply({
+            ok: true,
+            action: 'downloaded',
+            latest: res.latest,
+            current: res.current,
+            downloadId: id,
+            filename: filename,
+            url: res.url
+          });
         });
       });
     });
