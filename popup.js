@@ -1,0 +1,320 @@
+/**
+ * popup.js —— 工具栏弹出面板
+ * 读取当前标签页选区的纯文本、调整清洗选项、复制 / 下载 / 原位净化。
+ * 同时兼容 MV2 / MV3：优先 declarative content script，缺失时按需注入。
+ *
+ * 默认开启「点图标自动复制」：打开面板即完成一次纯文本复制，
+ * 不必再去右键菜单里找按钮；面板仍可继续编辑、下载、调选项。
+ */
+(function () {
+  'use strict';
+
+  var PT = window.PureText;
+  var $ = function (id) { return document.getElementById(id); };
+  var options = PT.mergeOptions({});
+  var uiSettings = { autoCopy: true, floatingButton: true };
+  var currentTabId = null;
+  var toastTimer = null;
+  var renderToken = 0;
+
+  /* ---------------- UI 小工具 ---------------- */
+
+  function setStatus(message, kind) {
+    var el = $('status');
+    el.textContent = message;
+    el.className = 'status' + (kind ? ' ' + kind : '');
+    $('badge').textContent = kind === 'error' ? '失败' : kind === 'warn' ? '提示' : '就绪';
+  }
+
+  function toast(message, isError) {
+    var el = $('toast');
+    el.textContent = message;
+    el.className = 'toast show' + (isError ? ' error' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.className = 'toast'; }, 2200);
+  }
+
+  function statsLine(stats) {
+    if (!stats) return '文本来自上次提取结果';
+    var parts = [stats.chars + ' 字', stats.lines + ' 行', stats.paragraphs + ' 段'];
+    if (stats.images) parts.push('图片 ' + stats.images);
+    if (stats.links) parts.push('链接 ' + stats.links);
+    if (stats.headings) parts.push('标题 ' + stats.headings);
+    if (stats.tables) parts.push('表格 ' + stats.tables);
+    if (stats.removedTags) parts.push('清除节点 ' + stats.removedTags);
+    return parts.join(' · ');
+  }
+
+  function render(result, cached, autoCopy) {
+    var token = ++renderToken;
+    $('text').value = result.text || '';
+    $('stats').textContent = statsLine(result.stats);
+    if (autoCopy && uiSettings.autoCopy && !cached && result.text) {
+      setStatus('正在复制…');
+      copyFromPopup(result.text, true).then(function (ok) {
+        if (token !== renderToken) return;
+        setStatus(
+          ok ? '已自动复制 · ' + result.text.length + ' 字（下方可继续编辑）'
+             : '已提取 · ' + result.text.length + ' 字，但自动复制被浏览器拦截，请点「复制纯文本」',
+          ok ? 'ok' : 'warn'
+        );
+      });
+    } else if (cached) {
+      setStatus('当前没有新选区，显示上次提取的文本', 'warn');
+    } else {
+      setStatus('已提取 · ' + (result.text ? result.text.length + ' 字' : '无内容'), 'ok');
+    }
+  }
+
+  /* ---------------- 清洗选项 ---------------- */
+
+  function syncOptionsUI() {
+    var nodes = document.querySelectorAll('[data-opt]');
+    Array.prototype.forEach.call(nodes, function (el) {
+      var key = el.getAttribute('data-opt');
+      el.checked = key === 'blankLine' ? options.maxBlankLines > 0 : !!options[key];
+    });
+  }
+
+  function loadOptions(done) {
+    try {
+      chrome.storage.local.get({ pt_options: null }, function (res) {
+        options = PT.mergeOptions(res && res.pt_options);
+        syncOptionsUI();
+        if (done) done();
+      });
+    } catch (e) {
+      options = PT.mergeOptions({});
+      syncOptionsUI();
+      if (done) done();
+    }
+  }
+
+  function saveOptions() {
+    try { chrome.storage.local.set({ pt_options: options }); } catch (e) { /* ignore */ }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-opt]'), function (el) {
+    el.addEventListener('change', function () {
+      var key = el.getAttribute('data-opt');
+      if (key === 'blankLine') {
+        options.maxBlankLines = el.checked ? 1 : 0;
+        options.collapseBlankLines = true;
+      } else {
+        options[key] = el.checked;
+      }
+      saveOptions();
+      refresh(true, false);
+    });
+  });
+
+  /* ---------------- 一键直达设置 ---------------- */
+
+  function syncUISettings() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ui]'), function (el) {
+      el.checked = !!uiSettings[el.getAttribute('data-ui')];
+    });
+  }
+
+  function loadUISettings(done) {
+    try {
+      chrome.storage.local.get({ pt_ui: null }, function (res) {
+        var v = res && res.pt_ui;
+        if (v && typeof v === 'object') {
+          if (typeof v.autoCopy === 'boolean') uiSettings.autoCopy = v.autoCopy;
+          if (typeof v.floatingButton === 'boolean') uiSettings.floatingButton = v.floatingButton;
+        }
+        syncUISettings();
+        if (done) done();
+      });
+    } catch (e) {
+      syncUISettings();
+      if (done) done();
+    }
+  }
+
+  function saveUISettings() {
+    try { chrome.storage.local.set({ pt_ui: uiSettings }); } catch (e) { /* ignore */ }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ui]'), function (el) {
+    el.addEventListener('change', function () {
+      var key = el.getAttribute('data-ui');
+      uiSettings[key] = el.checked;
+      saveUISettings();
+      toast(key === 'autoCopy'
+        ? (el.checked ? '已开启：点图标自动复制' : '已关闭：点图标不再自动复制')
+        : (el.checked ? '已开启：页面浮动图标' : '已关闭：页面浮动图标'));
+    });
+  });
+
+  /* ---------------- 与页面通信 ---------------- */
+
+  function send(tabId, message, done) {
+    try {
+      chrome.tabs.sendMessage(tabId, message, function (response) {
+        if (chrome.runtime.lastError) void chrome.runtime.lastError.message;
+        done(response || null);
+      });
+    } catch (e) {
+      done(null);
+    }
+  }
+
+  function injectScripts(tabId, done) {
+    if (chrome.scripting && chrome.scripting.executeScript) {
+      // Manifest V3
+      chrome.scripting.executeScript(
+        { target: { tabId: tabId }, files: ['purify.js', 'content.js'] },
+        function () {
+          if (chrome.runtime.lastError) void chrome.runtime.lastError.message;
+          done();
+        }
+      );
+    } else if (chrome.tabs.executeScript) {
+      // Manifest V2
+      chrome.tabs.executeScript(tabId, { file: 'purify.js' }, function () {
+        chrome.tabs.executeScript(tabId, { file: 'content.js' }, function () {
+          if (chrome.runtime.lastError) void chrome.runtime.lastError.message;
+          done();
+        });
+      });
+    } else {
+      done();
+    }
+  }
+
+  function fallbackToCache(reason) {
+    try {
+      chrome.storage.local.get({ pt_last: '' }, function (res) {
+        if (res && res.pt_last) {
+          render({ text: res.pt_last, stats: null }, true, false);
+        } else {
+          $('text').value = '';
+          $('stats').textContent = '—';
+          setStatus(reason, 'error');
+        }
+      });
+    } catch (e) {
+      setStatus(reason, 'error');
+    }
+  }
+
+  function read(tabId, autoCopy) {
+    send(tabId, { type: 'PT_GET', options: options }, function (res) {
+      if (res && res.ok && res.text) {
+        render(res, false, autoCopy);
+      } else if (res && res.text && res.text.trim()) {
+        render(res, true, false);
+      } else {
+        fallbackToCache('请先在网页中选中一段文字，再打开面板');
+      }
+    });
+  }
+
+  function refresh(allowInject, autoCopy) {
+    setStatus('正在读取网页选区…');
+    chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
+      var tab = tabs && tabs[0];
+      if (!tab || tab.id === undefined) {
+        fallbackToCache('无法访问当前标签页');
+        return;
+      }
+      currentTabId = tab.id;
+      var url = tab.url || '';
+      if (/^(chrome|sogou|edge|about|devtools|chrome-extension|extension):/i.test(url)) {
+        setStatus('浏览器内部页面不支持内容脚本，请到普通网页使用', 'error');
+        $('text').value = '';
+        $('stats').textContent = '—';
+        return;
+      }
+      send(tab.id, { type: 'PT_PING' }, function (ping) {
+        if (ping && ping.ok) {
+          read(tab.id, autoCopy);
+        } else if (allowInject !== false) {
+          // 安装扩展前就已打开的标签页没有注入脚本，按需补注入
+          injectScripts(tab.id, function () { read(tab.id, autoCopy); });
+        } else {
+          read(tab.id, autoCopy);
+        }
+      });
+    });
+  }
+
+  /* ---------------- 按钮 ---------------- */
+
+  function copyFromPopup(text, silent) {
+    if (!text) {
+      if (!silent) toast('没有可复制的文本', true);
+      return Promise.resolve(false);
+    }
+    function finish(ok) {
+      if (!silent) {
+        toast(ok ? '已复制纯文本 · ' + text.length + ' 字' : '复制失败，请手动全选复制', !ok);
+      }
+      return ok;
+    }
+    function legacy() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      return finish(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        return navigator.clipboard.writeText(text).then(
+          function () { return finish(true); },
+          legacy
+        );
+      } catch (e) {
+        return Promise.resolve(legacy());
+      }
+    }
+    return Promise.resolve(legacy());
+  }
+
+  $('copy').addEventListener('click', function () { copyFromPopup($('text').value); });
+
+  $('download').addEventListener('click', function () {
+    var text = $('text').value;
+    if (!text) { toast('没有可导出的文本', true); return; }
+    PT.downloadText(text);
+    toast('已导出 .txt');
+  });
+
+  $('reload').addEventListener('click', function () { refresh(false, false); });
+
+  $('purify').addEventListener('click', function () {
+    var text = $('text').value;
+    if (!text.trim()) { toast('没有可净化的文本', true); return; }
+    if (currentTabId === null) { toast('无法访问当前标签页', true); return; }
+    send(currentTabId,
+      { type: 'PT_PURIFY', options: options, text: text },
+      function (res) {
+        var p = res && res.purify;
+        if (p && p.ok) {
+          toast('已原位净化为 ' + p.count + ' 段（刷新可还原）');
+          setStatus('已在页面中替换为纯文本，刷新网页即可恢复', 'ok');
+        } else {
+          var map = {
+            empty: '没有可写入的文本',
+            'no-range': '页面选区已失效，请重新选中',
+            editable: '输入框 / 可编辑区域不支持',
+            'dom-error': '页面结构不允许替换'
+          };
+          toast('净化失败：' + (map[p && p.reason] || '页面未响应'), true);
+        }
+      });
+  });
+
+  /* ---------------- 启动 ---------------- */
+
+  loadUISettings(function () {
+    loadOptions(function () { refresh(true, true); });
+  });
+})();

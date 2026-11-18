@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Just Text · 只要文字</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="head">
+    <div class="logo">T</div>
+    <div class="head-text">
+      <div class="title">Just Text · 只要文字</div>
+      <div class="subtitle">点一下图标，选中的文章只剩文字</div>
+    </div>
+    <span class="badge" id="badge">就绪</span>
+  </header>
+
+  <div class="status" id="status">正在读取网页选区…</div>
+
+  <div class="stats" id="stats">—</div>
+
+  <textarea id="text" spellcheck="false" placeholder="先在网页中选中一段文字，再打开本面板。文本可以直接编辑。"></textarea>
+
+  <details class="options" id="optionsBox">
+    <summary>清洗选项 <span class="chev">⌄</span></summary>
+    <div class="opt-grid">
+      <label><input type="checkbox" data-opt="keepParagraphBreak"> 保留段落换行</label>
+      <label><input type="checkbox" data-opt="blankLine"> 段间保留空行</label>
+      <label><input type="checkbox" data-opt="trimLines"> 去行首尾空白</label>
+      <label><input type="checkbox" data-opt="collapseSpaces"> 合并连续空格</label>
+      <label><input type="checkbox" data-opt="removeZeroWidth"> 去零宽字符</label>
+      <label><input type="checkbox" data-opt="stripAds"> 去广告 / 隐藏区块</label>
+      <label><input type="checkbox" data-opt="keepImageAlt"> 图片保留占位</label>
+      <label><input type="checkbox" data-opt="appendLinkUrl"> 链接附加网址</label>
+      <label><input type="checkbox" data-opt="joinWrappedLines"> 合并硬换行断句</label>
+    </div>
+    <div class="opt-note">选项会保存，右键菜单与快捷键同样生效。</div>
+  </details>
+
+  <div class="quick" id="quick">
+    <label title="打开面板时自动把选区复制为纯文本"><input type="checkbox" data-ui="autoCopy"> 点图标自动复制</label>
+    <label title="在网页右下角显示常驻小图标"><input type="checkbox" data-ui="floatingButton"> 页面浮动图标</label>
+  </div>
+
+  <div class="actions">
+    <button class="primary" id="copy">复制纯文本</button>
+    <button id="download">下载 .txt</button>
+  </div>
+  <div class="actions sub">
+    <button id="purify">在页面原位净化</button>
+    <button id="reload">重新读取</button>
+  </div>
+
+  <footer>
+    右键「只保留文本」 · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> 复制 · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> 面板
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="purify.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

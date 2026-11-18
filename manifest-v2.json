@@ -1,0 +1,63 @@
+{
+  "manifest_version": 2,
+  "name": "Just Text · 只要文字",
+  "short_name": "只要文字",
+  "version": "1.1.0",
+  "description": "选中网页文章，一键只保留纯文本：清除字体、颜色、链接、图片、脚本与样式。支持搜狗、Edge、Chrome 等 Chromium 浏览器。",
+  "author": "hexoblog-web-site",
+  "homepage_url": "https://github.com/hexoblog-web-site/just-text",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "browser_action": {
+    "default_title": "只要文字 · 点一下即可复制纯文本",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "scripts": ["background.js"],
+    "persistent": false
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["purify.js", "content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "permissions": [
+    "contextMenus",
+    "storage",
+    "clipboardWrite",
+    "activeTab",
+    "<all_urls>"
+  ],
+  "commands": {
+    "pt-copy": {
+      "suggested_key": {
+        "default": "Alt+Shift+C",
+        "windows": "Alt+Shift+C",
+        "mac": "Alt+Shift+C",
+        "linux": "Alt+Shift+C"
+      },
+      "description": "把选中内容复制为纯文本"
+    },
+    "pt-panel": {
+      "suggested_key": {
+        "default": "Alt+Shift+V",
+        "windows": "Alt+Shift+V",
+        "mac": "Alt+Shift+V",
+        "linux": "Alt+Shift+V"
+      },
+      "description": "打开纯文本面板"
+    }
+  },
+  "minimum_chrome_version": "55"
+}

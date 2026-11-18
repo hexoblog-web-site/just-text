@@ -1,0 +1,22 @@
+{
+  "name": "just-text",
+  "version": "1.1.0",
+  "private": true,
+  "description": "选中网页文章，一键只保留纯文本的 Chromium 扩展（搜狗 / Edge / Chrome）",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hexoblog-web-site/just-text.git"
+  },
+  "scripts": {
+    "check": "node tools/check-extension.js",
+    "test": "node --test test/normalize.test.js && node tools/check-extension.js",
+    "test:unit": "node --test test/normalize.test.js",
+    "test:dom": "node tools/run-dom-test.js",
+    "test:all": "npm test && npm run test:dom",
+    "pack": "node tools/pack.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

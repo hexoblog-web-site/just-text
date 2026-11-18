@@ -1,0 +1,28 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 语法检查
+        shell: bash
+        run: |
+          for f in background.js content.js purify.js popup.js tools/*.js test/*.js; do
+            node --check "$f" || exit 1
+          done
+
+      - name: 字符串单测 + 清单校验
+        run: npm test
+
+      - name: 真实 Chromium DOM 测试
+        run: npm run test:dom

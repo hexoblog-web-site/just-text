@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Just Text · DOM 清洗测试</title>
+  <style>
+    body { font: 14px/1.7 "Microsoft YaHei", sans-serif; color: #26324a; padding: 24px; background: #f6f8fc; }
+    h1 { font-size: 20px; }
+    #sum { padding: 10px 14px; border-radius: 10px; background: #fff; margin-bottom: 14px; font-weight: 600; }
+    #sum.ok { color: #177245; background: #e9f7ef; }
+    #sum.bad { color: #b42318; background: #fdeceb; }
+    table { border-collapse: collapse; width: 100%; background: #fff; border-radius: 10px; overflow: hidden; }
+    th, td { border-bottom: 1px solid #e9edf5; padding: 8px 10px; text-align: left; vertical-align: top; font-size: 12.5px; }
+    th { background: #f0f3fa; color: #5b6b8c; }
+    .pass { color: #177245; font-weight: 700; }
+    .fail { color: #b42318; font-weight: 700; }
+    code { font-family: Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <h1>Just Text · DOM 清洗测试</h1>
+  <div id="sum">运行中…</div>
+  <table id="tbl">
+    <thead><tr><th>用例</th><th>结果</th><th>实际输出</th><th>预期输出</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <pre id="out" style="display:none">PENDING</pre>
+
+  <script src="../purify.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var cases = [];
+
+    function run(name, html, opts, expected) {
+      var holder = document.createElement('div');
+      holder.innerHTML = html;
+      var range = document.createRange();
+      range.selectNodeContents(holder);
+      var res = PureText.extractFromRange(range, opts || {});
+      cases.push({
+        name: name,
+        expected: expected,
+        actual: res.text,
+        pass: res.text === expected
+      });
+    }
+
+    run('标题+段落还原换行',
+      '<h1>标题</h1><p>第一段</p><p>第二段</p>', null,
+      '标题\n第一段\n第二段');
+
+    run('剥离加粗/斜体/颜色/链接格式',
+      '<p>A <strong>加粗</strong> <em>斜体</em> <span style="color:red">彩色</span> <a href="https://example.com/a">链接</a></p>',
+      null, 'A 加粗 斜体 彩色 链接');
+
+    run('链接可选附加真实地址',
+      '<p>看<a href="https://example.com/a">这个链接</a></p>',
+      { appendLinkUrl: true }, '看这个链接（https://example.com/a）');
+
+    run('图片默认完全忽略',
+      '<p>前<img alt="示意图">后</p>', null, '前后');
+
+    run('图片可选保留占位说明',
+      '<p>前<img alt="示意图">后</p>', { keepImageAlt: true }, '前[图片：示意图]后');
+
+    run('脚本/样式/隐藏/aria-hidden 全部清除',
+      '<p>正文</p><script>var x="NO";<\/script><style>.a{color:red}</style>' +
+      '<div hidden>隐藏</div><div aria-hidden="true">辅助</div><div style="display:none">推广</div>',
+      null, '正文');
+
+    run('<br> 还原为换行',
+      '<p>第一行<br>第二行</p>', null, '第一行\n第二行');
+
+    run('列表按项换行',
+      '<ul><li>甲</li><li>乙</li></ul>', null, '甲\n乙');
+
+    run('表格单元格不粘连',
+      '<table><tbody><tr><td>甲</td><td>乙</td></tr><tr><td>丙</td><td>丁</td></tr></tbody></table>',
+      null, '甲 乙\n丙 丁');
+
+    run('导航/侧栏/页脚剔除，正文保留',
+      '<nav>导航</nav><article><p>正文</p></article><aside>侧栏</aside><footer>页脚</footer>',
+      null, '正文');
+
+    run('广告容器剔除',
+      '<div class="ad-banner">广告</div><p>正文</p>', null, '正文');
+
+    run('零宽字符 / &nbsp; / 多余空格',
+      '<p>文&#8203;字&nbsp;&nbsp;好</p>', null, '文字 好');
+
+    run('inline 元素之间不产生换行',
+      '<div><span>A</span><span>B</span></div>', null, 'AB');
+
+    run('关闭段落换行后合并为一行',
+      '<p>甲</p><p>乙</p>', { keepParagraphBreak: false }, '甲 乙');
+
+    run('保留段间空行',
+      '<p>甲</p><p>乙</p>', { maxBlankLines: 1 }, '甲\n\n乙');
+
+    // 统计信息
+    (function () {
+      var holder = document.createElement('div');
+      holder.innerHTML = '<h1>标题</h1><p><a href="https://x.com/a">链接</a>' +
+        '<img alt="图"><script>x()<\/script></p>';
+      var range = document.createRange();
+      range.selectNodeContents(holder);
+      var s = PureText.extractFromRange(range).stats;
+      var ok = s.headings === 1 && s.links === 1 && s.images === 1 && s.removedTags >= 1;
+      cases.push({
+        name: '统计信息（标题/链接/图片/清除节点）',
+        expected: 'headings=1 links=1 images=1 removedTags>=1',
+        actual: 'headings=' + s.headings + ' links=' + s.links +
+                ' images=' + s.images + ' removedTags=' + s.removedTags,
+        pass: ok
+      });
+    }());
+
+    // 真实 Selection API
+    (function () {
+      var holder = document.createElement('div');
+      holder.innerHTML = '<p>选区测试</p>';
+      document.body.appendChild(holder);
+      var range = document.createRange();
+      range.selectNodeContents(holder);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      var text = PureText.extractFromSelection(sel).text;
+      sel.removeAllRanges();
+      document.body.removeChild(holder);
+      cases.push({ name: 'extractFromSelection 可用', expected: '选区测试', actual: text, pass: text === '选区测试' });
+    }());
+
+    var failed = cases.filter(function (c) { return !c.pass; });
+    var summary = {
+      total: cases.length,
+      passed: cases.length - failed.length,
+      failed: failed.length,
+      cases: cases
+    };
+    document.getElementById('out').textContent = JSON.stringify(summary);
+    document.title = failed.length ? 'HAS_FAIL' : 'ALL_PASS';
+
+    var sum = document.getElementById('sum');
+    sum.textContent = failed.length
+      ? (failed.length + ' / ' + cases.length + ' 个用例失败')
+      : ('全部通过：' + cases.length + ' / ' + cases.length + ' 个用例');
+    sum.className = failed.length ? 'bad' : 'ok';
+
+    var tbody = document.querySelector('#tbl tbody');
+    cases.forEach(function (c) {
+      var tr = document.createElement('tr');
+      ['name', null, 'actual', 'expected'].forEach(function (key, i) {
+        var td = document.createElement('td');
+        if (i === 1) {
+          td.textContent = c.pass ? 'PASS' : 'FAIL';
+          td.className = c.pass ? 'pass' : 'fail';
+        } else {
+          var code = document.createElement('code');
+          code.textContent = String(c[key]);
+          td.appendChild(code);
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }());
+  </script>
+</body>
+</html>

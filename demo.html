@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Just Text · 富文本自测页</title>
+  <style>
+    body { margin: 0; padding: 32px 20px 60px; background: #f4f6fb; color: #26324a;
+           font: 15px/1.9 "Microsoft YaHei", "PingFang SC", sans-serif; }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    .tip { background: #e8eeff; border: 1px solid #b9c9ff; border-radius: 12px;
+           padding: 14px 18px; margin-bottom: 22px; color: #2d4189; font-size: 14px; }
+    .tip b { color: #1b2f77; }
+    nav { background: #fff; padding: 10px 16px; border-radius: 10px; margin-bottom: 18px;
+          color: #6b7a99; font-size: 13px; }
+    article { background: #fff; border-radius: 14px; padding: 26px 30px 34px;
+              box-shadow: 0 6px 22px rgba(30, 50, 90, .07); }
+    h1 { font-size: 25px; color: #1b2f77; }
+    h2 { font-size: 18px; color: #34446b; }
+    .meta { color: #98a2b3; font-size: 12px; }
+    .fancy { color: #e11d48; font-size: 20px; font-weight: 700; font-family: Georgia, serif; }
+    .ad-banner { margin: 20px 0; padding: 12px; border: 1px dashed #e05656;
+                 background: #fff4f4; color: #b42318; font-size: 13px; }
+    aside, footer { margin-top: 16px; padding: 12px 16px; background: #fff;
+                    border-radius: 10px; color: #98a2b3; font-size: 13px; }
+    table { border-collapse: collapse; margin: 12px 0; }
+    td, th { border: 1px solid #dfe5f0; padding: 6px 14px; }
+    img { display: block; margin: 14px 0; border-radius: 8px; }
+    blockquote { border-left: 4px solid #4f6bff; margin: 14px 0; padding: 6px 14px;
+                 background: #f6f8ff; color: #44516b; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tip">
+    <b>自测页</b>：用鼠标从下面文章的标题一直拖选到结尾，然后<br>
+    ① 右键 →「只保留文本」→ 复制为纯文本 / 打开纯文本面板 / 在页面里原位净化；<br>
+    ② 或点工具栏图标打开面板，切换「清洗选项」观察实时变化；<br>
+    ③ 或按 <kbd>Alt+Shift+C</kbd> 直接复制、<kbd>Alt+Shift+V</kbd> 打开面板。<br>
+    <span style="color:#6b7a99">预期结果：字体/颜色/链接/图片/表格边框/广告/页脚全部消失，只剩带段落换行的纯文字。</span><br>
+    <span style="color:#6b7a99">若用 file:// 直接打开本页，请在扩展详情里打开「允许访问文件网址」。</span>
+  </div>
+
+  <nav>首页　|　专栏　|　归档　|　关于我　（这段是导航，应被清除）</nav>
+
+  <article id="article">
+    <h1>被格式包裹的一篇文章</h1>
+    <p class="meta">作者：测试员 · 2026-11-18 · <span style="color:#e11d48;font-weight:700">独家</span></p>
+
+    <p>这是正文第一段，里面混进了 <strong>加粗</strong>、<em>斜体</em>、<span class="fancy">彩色大字</span>、<a href="https://example.com/article/42">一个指向外部站点的链接</a>，还有&nbsp;&nbsp;连续的不换行空格和　　全角空格。</p>
+
+    <p>第二段带一个 <br> 手动换行，还藏了零宽字符「文<span>&#8203;</span>字」以及多余的     空格，清洗后应当干干净净。</p>
+
+    <h2>一、小节标题</h2>
+    <ul>
+      <li>列表项甲：只保留文字本身</li>
+      <li>列表项乙：不保留项目符号的样式</li>
+    </ul>
+
+    <blockquote>引用块里的文字同样需要保留，但边框、背景、缩进这些样式全部去掉。</blockquote>
+
+    <img alt="示意图：一张不该出现在纯文本里的图片"
+         src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='70'%3E%3Crect width='320' height='70' rx='10' fill='%23dfe6f7'/%3E%3Ctext x='160' y='42' text-anchor='middle' font-size='16' fill='%236b7a99'%3EIMAGE PLACEHOLDER%3C/text%3E%3C/svg%3E">
+
+    <table>
+      <tr><th>项目</th><th>数值</th></tr>
+      <tr><td>图片</td><td>1 张</td></tr>
+      <tr><td>链接</td><td>1 个</td></tr>
+    </table>
+
+    <p>下面这句中文被网页作者用硬换行强行拆开，<br>开启「合并硬换行断句」后应该能接回成完整的一行。</p>
+
+    <div class="ad-banner">广告位招租 · 这一段带 ad 类名，默认应被清除</div>
+    <div style="display:none">隐藏的推广文字，不应出现在结果里</div>
+    <div aria-hidden="true">辅助隐藏文字，不应出现在结果里</div>
+
+    <p>文章到此结束。</p>
+  </article>
+
+  <aside>侧栏推荐阅读：这些内容属于 aside，默认应被清除</aside>
+  <footer>© 2026 示例站点 · 页脚版权信息，默认应被清除</footer>
+</div>
+
+<script>
+  // 脚本内容绝不能出现在清洗结果里
+  var neverShown = 'SCRIPT_CONTENT_SHOULD_NOT_APPEAR';
+</script>
+</body>
+</html>

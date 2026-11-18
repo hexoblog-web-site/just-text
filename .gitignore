@@ -1,0 +1,19 @@
+# 打包私钥（泄露会导致扩展 ID 被冒用）
+*.pem
+# 构建产物
+*.crx
+*.zip
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+npm-debug.log*
