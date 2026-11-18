@@ -3,6 +3,8 @@
 # 构建产物
 *.crx
 *.zip
+# 自托管更新用的 CRX 需要公开托管，单独放行
+!updates/just-text.crx
 
 # 系统与编辑器
 .DS_Store

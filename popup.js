@@ -131,32 +131,45 @@
     try { return chrome.runtime.getManifest().version || ''; } catch (e) { return ''; }
   }
 
+  var pendingUpdate = false;
+
+  function appendLink(el, href, text) {
+    var a = document.createElement('a');
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = text;
+    el.appendChild(a);
+  }
+
+  function setUpdateButton(label, enabled) {
+    var btn = $('update-check');
+    btn.textContent = label;
+    btn.disabled = enabled === false;
+  }
+
   function showUpdate(res) {
     var el = $('update-status');
     el.textContent = '';
     el.className = '';
+    pendingUpdate = false;
+
     if (!res || !res.ok) {
+      setUpdateButton('检查更新');
       el.textContent = (res && res.message) || '暂时无法检查更新';
       if (res && (res.error === 'no-tags' || res.error === 'http404')) {
         el.textContent += ' · ';
-        var create = document.createElement('a');
-        create.href = 'https://github.com/hexoblog-web-site/just-text/releases';
-        create.target = '_blank';
-        create.rel = 'noopener noreferrer';
-        create.textContent = '去创建版本';
-        el.appendChild(create);
+        appendLink(el, 'https://github.com/hexoblog-web-site/just-text/releases', '去创建版本');
       }
       return;
     }
     if (res.hasUpdate) {
-      var a = document.createElement('a');
-      a.href = res.url || 'https://github.com/hexoblog-web-site/just-text/releases';
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.textContent = '发现新版本 ' + res.latest + ' · 查看发布页';
-      el.appendChild(a);
+      pendingUpdate = true;
+      setUpdateButton('一键更新');
       el.className = 'new';
+      el.textContent = '发现新版本 ' + res.latest + '，点右侧「一键更新」';
     } else {
+      setUpdateButton('检查更新');
       el.textContent = '已是最新版本' + (res.cached ? '（缓存）' : '') +
         ' · v' + (res.latest || res.current || currentVersion());
     }
@@ -182,7 +195,50 @@
     }
   }
 
-  $('update-check').addEventListener('click', function () { checkUpdate(true); });
+  function applyUpdate() {
+    var btn = $('update-check');
+    var el = $('update-status');
+    btn.disabled = true;
+    el.className = '';
+    el.textContent = '正在下载新版本…';
+    try {
+      chrome.runtime.sendMessage({ type: 'PT_UPDATE_APPLY' }, function (res) {
+        btn.disabled = false;
+        if (chrome.runtime.lastError) {
+          void chrome.runtime.lastError.message;
+          el.textContent = '更新失败：后台未响应';
+          return;
+        }
+        if (res && res.ok && res.action === 'downloaded') {
+          pendingUpdate = false;
+          setUpdateButton('检查更新');
+          el.className = 'new';
+          el.textContent = '已下载 ' + res.filename +
+            '，若没弹出安装提示，到下载文件夹把它拖进扩展页即可';
+          return;
+        }
+        if (res && res.ok && res.action === 'latest') {
+          pendingUpdate = false;
+          setUpdateButton('检查更新');
+          el.textContent = '已是最新版本 · v' + (res.latest || currentVersion());
+          return;
+        }
+        el.textContent = (res && res.message) || '自动更新失败';
+        if (res && res.url) {
+          el.textContent += ' · ';
+          appendLink(el, res.url, '打开发布页');
+        }
+      });
+    } catch (e) {
+      btn.disabled = false;
+      el.textContent = '更新失败：无法连接后台';
+    }
+  }
+
+  $('update-check').addEventListener('click', function () {
+    if (pendingUpdate) applyUpdate();
+    else checkUpdate(true);
+  });
 
   /* ---------------- 与页面通信 ---------------- */
 

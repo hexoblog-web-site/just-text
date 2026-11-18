@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const common = require('./update-common.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.dirname(ROOT);
@@ -54,6 +55,13 @@ function main() {
   // 已有产物先移除，避免内核因目标存在而跳过打包
   fs.rmSync(CRX, { force: true });
 
+  // 上一次自托管更新用的 CRX 不能打进新包，否则每版都会自我膨胀
+  let stagedUpdate = null;
+  if (fs.existsSync(common.UPDATE_CRX)) {
+    stagedUpdate = fs.readFileSync(common.UPDATE_CRX);
+    fs.rmSync(common.UPDATE_CRX, { force: true });
+  }
+
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pt-pack-'));
   try {
     const args = [
@@ -77,6 +85,7 @@ function main() {
       stdio: ['ignore', 'pipe', 'pipe']
     });
   } catch (err) {
+    if (stagedUpdate) fs.writeFileSync(common.UPDATE_CRX, stagedUpdate);
     console.error('FAIL：打包命令执行失败：' + String(err.message || err).split('\n')[0]);
     process.exit(1);
   } finally {
@@ -99,6 +108,15 @@ function main() {
     fs.statSync(CRX).size + ' bytes)');
   if (fs.existsSync(PEM)) {
     console.log('私钥：' + PEM + '  — 请勿提交到仓库或分发给他人');
+  }
+
+  try {
+    const info = common.publish();
+    console.log('更新清单：' + info.xml);
+    console.log('自托管 CRX：' + info.crx + '（' + fs.statSync(info.crx).size + ' bytes）');
+    console.log('扩展 ID：' + info.id);
+  } catch (e) {
+    console.warn('WARN：生成自托管更新文件失败：' + e.message);
   }
 }
 

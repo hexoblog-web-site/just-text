@@ -15,6 +15,7 @@
     "test:dom": "node tools/run-dom-test.js",
     "test:all": "npm test && npm run test:dom",
     "check:update": "node tools/check-update.js",
+    "publish:update": "node tools/publish-update.js",
     "pack": "node tools/pack.js"
   },
   "engines": {

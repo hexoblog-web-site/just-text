@@ -37,6 +37,32 @@
 
 > 要让它生效，仓库至少要有 **一个 Release 或一个 Git 标签**（标签名建议 `v1.2.0` 这种格式）。两者都没有时面板会显示「仓库还没有发布版本」并给出「去创建版本」链接——这是正常的，不代表扩展坏了。
 
+**一键更新**
+
+发现新版本后，面板底部的按钮会从「检查更新」变成 **「一键更新」**：
+
+- 点击后自动下载新版 `just-text-<版本>.crx`，并尝试直接调起浏览器的安装确认；
+- 浏览器的安全策略不允许扩展静默替换自身，所以最后一步需要在「添加扩展程序」弹窗点一次确认；
+- 如果没弹出提示，去下载文件夹把刚下载的 CRX 拖进扩展页即可；
+- 安装完成后回扩展页点「重新加载」，版本号即更新。
+
+**浏览器自带的「更新」按钮**
+
+两份清单都写了 `update_url`，指向仓库根目录的 `updates.xml`。仓库推送后，支持自托管更新的内核（部分 Chrome / Edge / 搜狗版本）在扩展页点「更新」或后台定时检查时，会读取该清单并下载 `updates/just-text.crx`。
+
+- `updates.xml` 和 `updates/just-text.crx` 由 `npm run pack` 自动生成，版本号与 `manifest.json` 保持一致；
+- `updates/just-text.crx` 已在 `.gitignore` 中单独放行，**必须提交并推送**，否则远端会 404；
+- 非商店扩展的自托管更新受内核策略限制，若浏览器忽略 `update_url`，用面板里的「一键更新」即可。
+
+**发新版本的标准流程**
+
+```bash
+# 1. 改 manifest.json / manifest-v2.json / package.json 的版本号
+npm run pack          # 打包 + 刷新 updates.xml 与 updates/just-text.crx
+git add -A && git commit -m "release: vX.Y.Z"
+git tag -f vX.Y.Z && git push && git push -f origin vX.Y.Z
+```
+
 **排查「检查不出来」**
 
 1. 先在仓库目录运行 `node tools/check-update.js`：它会直接打印后台拿到的结果，区分「网络不通」和「仓库没版本」。

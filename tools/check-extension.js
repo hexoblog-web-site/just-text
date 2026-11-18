@@ -58,6 +58,8 @@ function check(cond, message) {
   check(m.commands && Object.keys(m.commands).length === 2, tag + '：应声明 2 个快捷键命令');
   check((m.permissions || []).includes('contextMenus'), tag + '：缺少 contextMenus 权限');
   check((m.permissions || []).includes('storage'), tag + '：缺少 storage 权限');
+  check((m.permissions || []).includes('downloads'), tag + '：缺少 downloads 权限（一键更新）');
+  check(!!m.update_url, tag + '：缺少 update_url（浏览器自带更新）');
 
   var netHosts = (m.permissions || []).concat(m.host_permissions || []);
   check(netHosts.some(function (h) {
@@ -79,8 +81,22 @@ function check(cond, message) {
   console.log('OK  ' + tag + ' · ' + (m.content_scripts[0].js || []).join(' + '));
 });
 
+// 自托管更新清单与扩展 ID / 版本保持一致
+if (fs.existsSync(path.join(ROOT, 'updates.xml'))) {
+  const common = require('./update-common.js');
+  const current = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8')).version;
+  const xml = fs.readFileSync(common.UPDATE_XML, 'utf8');
+  check(xml.indexOf("appid='" + common.computeExtensionId() + "'") >= 0,
+    'updates.xml：appid 与打包私钥推导的扩展 ID 不一致');
+  check(xml.indexOf("version='" + current + "'") >= 0,
+    'updates.xml：version 与 manifest.json 不一致（先运行 npm run pack）');
+  check(fs.existsSync(common.UPDATE_CRX), 'updates.xml：缺少 updates/just-text.crx');
+} else {
+  errors.push('缺少 updates.xml（运行 npm run pack 生成）');
+}
+
 if (errors.length) {
   errors.forEach(function (e) { console.error('FAIL ' + e); });
   process.exit(1);
 }
-console.log('两份清单校验通过。');
+console.log('两份清单校验通过，自托管更新文件就绪。');

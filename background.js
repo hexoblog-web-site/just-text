@@ -100,6 +100,7 @@
   var RELEASES_API = 'https://api.github.com/repos/hexoblog-web-site/just-text/releases/latest';
   var TAGS_API = 'https://api.github.com/repos/hexoblog-web-site/just-text/tags';
   var REPO_PAGE = 'https://github.com/hexoblog-web-site/just-text';
+  var CRX_URL = 'https://raw.githubusercontent.com/hexoblog-web-site/just-text/main/updates/just-text.crx';
   var UPDATE_TTL = 6 * 60 * 60 * 1000;
   var ERROR_TTL = 10 * 60 * 1000;
 
@@ -239,9 +240,74 @@
     });
   }
 
+  /**
+   * 一键更新：检查 -> 下载新版 CRX -> 尝试直接调起浏览器的安装确认。
+   * 浏览器安全策略不允许扩展静默替换自身，最后一步需要用户在
+   * 「添加扩展程序」弹窗点一次确认；这是 Chromium 的硬限制。
+   */
+  function applyUpdate(reply) {
+    handleUpdateCheck(true, function (res) {
+      if (!res || !res.ok) {
+        reply(res || { ok: false, message: '检查失败，请稍后重试' });
+        return;
+      }
+      if (!res.hasUpdate) {
+        reply({ ok: true, action: 'latest', latest: res.latest, current: res.current });
+        return;
+      }
+      if (!chrome.downloads || !chrome.downloads.download) {
+        reply({
+          ok: false,
+          message: '当前浏览器不支持自动下载，请到发布页手动更新',
+          url: res.url
+        });
+        return;
+      }
+      var tag = String(res.latest || '').replace(/^v/i, '');
+      var filename = 'just-text-' + (tag || 'latest') + '.crx';
+      chrome.downloads.download({
+        url: CRX_URL + '?v=' + encodeURIComponent(tag || String(Date.now())),
+        filename: filename,
+        conflictAction: 'overwrite',
+        saveAs: false
+      }, function (id) {
+        if (chrome.runtime.lastError || !id) {
+          swallowError();
+          reply({
+            ok: false,
+            message: '下载失败，请到发布页手动下载 CRX',
+            url: res.url
+          });
+          return;
+        }
+        // 尽量直接打开下载好的 CRX，触发浏览器的安装确认
+        try {
+          if (chrome.downloads.open) chrome.downloads.open(id);
+          else if (chrome.downloads.show) chrome.downloads.show(id);
+        } catch (e) { /* 用户可到下载文件夹手动拖入扩展页 */ }
+        reply({
+          ok: true,
+          action: 'downloaded',
+          latest: res.latest,
+          current: res.current,
+          downloadId: id,
+          filename: filename,
+          url: res.url
+        });
+      });
+    });
+  }
+
   if (chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
-      if (!message || message.type !== 'PT_CHECK_UPDATE') return false;
+      if (!message) return false;
+      if (message.type === 'PT_UPDATE_APPLY') {
+        applyUpdate(function (res) {
+          try { sendResponse(res); } catch (e) { /* 面板已关闭 */ }
+        });
+        return true; // 异步回复
+      }
+      if (message.type !== 'PT_CHECK_UPDATE') return false;
       handleUpdateCheck(!!message.force, function (res) {
         try { sendResponse(res); } catch (e) { /* 面板已关闭 */ }
       });
