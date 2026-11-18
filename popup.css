@@ -186,6 +186,27 @@ footer {
   text-align: center;
   line-height: 1.7;
 }
+footer .update {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid #e6ebf4;
+}
+button.link {
+  flex: none;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: #4f6bff;
+  background: transparent;
+}
+button.link:hover { background: #eef2ff; border-color: #a9b9ec; }
+button.link:disabled { opacity: .55; cursor: default; }
+.update a { color: inherit; }
+.update .new { color: #b42318; font-weight: 600; }
+
 kbd {
   font: 10.5px/1 inherit;
   font-family: inherit;

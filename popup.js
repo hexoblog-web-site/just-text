@@ -148,6 +148,56 @@
     });
   });
 
+  /* ---------------- GitHub 更新检查 ---------------- */
+
+  function currentVersion() {
+    try { return chrome.runtime.getManifest().version || ''; } catch (e) { return ''; }
+  }
+
+  function showUpdate(res) {
+    var el = $('update-status');
+    el.textContent = '';
+    el.className = '';
+    if (!res || !res.ok) {
+      el.textContent = (res && res.message) || '暂时无法检查更新';
+      return;
+    }
+    if (res.hasUpdate) {
+      var a = document.createElement('a');
+      a.href = res.url || 'https://github.com/hexoblog-web-site/just-text/releases';
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = '发现新版本 ' + res.latest + ' · 查看发布页';
+      el.appendChild(a);
+      el.className = 'new';
+    } else {
+      el.textContent = '已是最新版本' + (res.cached ? '（缓存）' : '') +
+        ' · v' + (res.latest || res.current || currentVersion());
+    }
+  }
+
+  function checkUpdate(force) {
+    var btn = $('update-check');
+    btn.disabled = true;
+    $('update-status').textContent = '正在查询 GitHub…';
+    try {
+      chrome.runtime.sendMessage({ type: 'PT_CHECK_UPDATE', force: !!force }, function (res) {
+        btn.disabled = false;
+        if (chrome.runtime.lastError) {
+          void chrome.runtime.lastError.message;
+          $('update-status').textContent = '检查失败：后台未响应';
+          return;
+        }
+        showUpdate(res);
+      });
+    } catch (e) {
+      btn.disabled = false;
+      $('update-status').textContent = '检查失败：无法连接后台';
+    }
+  }
+
+  $('update-check').addEventListener('click', function () { checkUpdate(true); });
+
   /* ---------------- 与页面通信 ---------------- */
 
   function send(tabId, message, done) {
@@ -317,4 +367,6 @@
   loadUISettings(function () {
     loadOptions(function () { refresh(true, true); });
   });
+  $('update-status').textContent = '当前 v' + currentVersion();
+  checkUpdate(false);
 })();

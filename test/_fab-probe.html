@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>FAB probe</title>
+</head>
+<body>
+  <div id="article">
+    <h1>测试标题</h1>
+    <p><b>加粗</b>正文内容，<a href="https://example.com">一个链接</a>。</p>
+    <p>第二段文字。</p>
+  </div>
+  <pre id="probe">PENDING</pre>
+  <script>
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        var out = document.getElementById('probe');
+        var host = document.getElementById('pt-fab-host');
+        if (!host) { out.textContent = 'NO_HOST'; return; }
+        var sr = host.shadowRoot;
+        var fab = sr && sr.getElementById('fab');
+        if (!fab) { out.textContent = 'NO_FAB'; return; }
+        var range = document.createRange();
+        range.selectNodeContents(document.getElementById('article'));
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        out.textContent = 'READY';
+        setTimeout(function () {
+          fab.click();
+          setTimeout(function () {
+            var toast = document.getElementById('pt-toast-host');
+            var box = toast && toast.shadowRoot && toast.shadowRoot.getElementById('box');
+            out.textContent = 'TOAST=' + (box ? box.textContent : 'NONE');
+          }, 500);
+        }, 700);
+      }, 1500);
+    });
+  </script>
+</body>
+</html>

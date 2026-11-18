@@ -59,6 +59,12 @@ function check(cond, message) {
   check((m.permissions || []).includes('contextMenus'), tag + '：缺少 contextMenus 权限');
   check((m.permissions || []).includes('storage'), tag + '：缺少 storage 权限');
 
+  var netHosts = (m.permissions || []).concat(m.host_permissions || []);
+  check(netHosts.some(function (h) {
+    return h === '<all_urls>' || /api\.github\.com/.test(h);
+  }), tag + '：缺少 GitHub API 访问权限（更新检查）');
+  check(!!m.homepage_url && /github\.com/.test(m.homepage_url), tag + '：缺少 homepage_url');
+
   if (m.manifest_version === 3) {
     check(!!m.action && !m.browser_action, tag + '：MV3 必须用 action');
     check(!!bg.service_worker, tag + '：MV3 必须用 service_worker');

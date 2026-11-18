@@ -92,4 +92,160 @@
       }
     });
   }
+
+  /* ---------------- GitHub 更新检查 ----------------
+   * 只读取公开 Releases API，不上传任何数据；结果缓存 6 小时，
+   * 失败只提示不强打扰。文本处理本身依然完全离线。
+   */
+  var RELEASES_API = 'https://api.github.com/repos/hexoblog-web-site/just-text/releases/latest';
+  var TAGS_API = 'https://api.github.com/repos/hexoblog-web-site/just-text/tags';
+  var REPO_PAGE = 'https://github.com/hexoblog-web-site/just-text';
+  var UPDATE_TTL = 6 * 60 * 60 * 1000;
+  var ERROR_TTL = 10 * 60 * 1000;
+
+  function httpGet(url, done) {
+    var headers = { Accept: 'application/vnd.github+json' };
+    try {
+      if (typeof fetch === 'function') {
+        fetch(url, { method: 'GET', headers: headers, cache: 'no-store' })
+          .then(function (resp) {
+            if (!resp || !resp.ok) {
+              done(null, 'http' + (resp ? resp.status : '?'));
+              return null;
+            }
+            return resp.text();
+          })
+          .then(function (text) {
+            if (text === null || text === undefined) return;
+            try { done(JSON.parse(text), null); } catch (e) { done(null, 'json'); }
+          })
+          .catch(function () { done(null, 'network'); });
+        return;
+      }
+    } catch (e) { /* 老内核退回 XHR */ }
+
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.setRequestHeader('Accept', headers.Accept);
+      xhr.onload = function () {
+        if (xhr.status < 200 || xhr.status >= 300) {
+          done(null, 'http' + xhr.status);
+          return;
+        }
+        try { done(JSON.parse(xhr.responseText), null); } catch (e) { done(null, 'json'); }
+      };
+      xhr.onerror = function () { done(null, 'network'); };
+      xhr.send();
+    } catch (e) {
+      done(null, 'unsupported');
+    }
+  }
+
+  function versionArray(v) {
+    var m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/i.exec(String(v || ''));
+    return m
+      ? [parseInt(m[1], 10) || 0, parseInt(m[2], 10) || 0, parseInt(m[3], 10) || 0]
+      : [0, 0, 0];
+  }
+
+  function versionNewer(a, b) {
+    var x = versionArray(a);
+    var y = versionArray(b);
+    for (var i = 0; i < 3; i++) {
+      if (x[i] !== y[i]) return x[i] > y[i];
+    }
+    return false;
+  }
+
+  function handleUpdateCheck(force, reply) {
+    var current = '';
+    try { current = chrome.runtime.getManifest().version || ''; } catch (e) { /* ignore */ }
+    var now = Date.now();
+
+    function finish(res) {
+      res.current = current;
+      res.checkedAt = now;
+      try {
+        if (chrome.storage && chrome.storage.local) {
+          chrome.storage.local.set({ pt_update: res }, swallowError);
+        }
+      } catch (e) { /* 存储不可用不影响本次结果 */ }
+      reply(res);
+    }
+
+    function fromTags() {
+      httpGet(TAGS_API, function (list, err) {
+        if (err || !Array.isArray(list) || !list.length) {
+          finish({
+            ok: false,
+            error: err || 'no-tags',
+            message: '仓库还没有发布版本'
+          });
+          return;
+        }
+        var tag = list[0].name || '';
+        finish({
+          ok: true,
+          latest: tag,
+          hasUpdate: versionNewer(tag, current),
+          url: list[0].commit && list[0].commit.html_url
+            ? list[0].commit.html_url
+            : REPO_PAGE + '/tree/' + encodeURIComponent(tag),
+          cached: false
+        });
+      });
+    }
+
+    function fromNetwork() {
+      httpGet(RELEASES_API, function (data, err) {
+        // 没发正式 Release 时退回 Git 标签，打一个 vX.Y.Z 标签即可生效
+        if (err === 'http404') { fromTags(); return; }
+        if (err || !data) {
+          finish({
+            ok: false,
+            error: err || 'empty',
+            message: '检查失败，请稍后重试'
+          });
+          return;
+        }
+        var tag = data.tag_name || data.name || '';
+        finish({
+          ok: true,
+          latest: tag,
+          hasUpdate: versionNewer(tag, current),
+          url: data.html_url || REPO_PAGE + '/releases',
+          cached: false
+        });
+      });
+    }
+
+    var canReadStorage = false;
+    try {
+      canReadStorage = !!(chrome.storage && chrome.storage.local && chrome.storage.local.get);
+    } catch (e) { /* ignore */ }
+    if (!canReadStorage) { fromNetwork(); return; }
+
+    chrome.storage.local.get({ pt_update: null }, function (res) {
+      var c = res && res.pt_update;
+      var age = c && typeof c.checkedAt === 'number' ? now - c.checkedAt : Infinity;
+      if (!force && c && age < (c.ok ? UPDATE_TTL : ERROR_TTL)) {
+        c.cached = true;
+        c.current = current;
+        reply(c);
+        return;
+      }
+      fromNetwork();
+    });
+  }
+
+  if (chrome.runtime.onMessage) {
+    chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
+      if (!message || message.type !== 'PT_CHECK_UPDATE') return false;
+      handleUpdateCheck(!!message.force, function (res) {
+        try { sendResponse(res); } catch (e) { /* 面板已关闭 */ }
+      });
+      return true; // 异步回复
+    });
+  }
 })();
