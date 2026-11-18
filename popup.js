@@ -137,6 +137,15 @@
     el.className = '';
     if (!res || !res.ok) {
       el.textContent = (res && res.message) || '暂时无法检查更新';
+      if (res && (res.error === 'no-tags' || res.error === 'http404')) {
+        el.textContent += ' · ';
+        var create = document.createElement('a');
+        create.href = 'https://github.com/hexoblog-web-site/just-text/releases';
+        create.target = '_blank';
+        create.rel = 'noopener noreferrer';
+        create.textContent = '去创建版本';
+        el.appendChild(create);
+      }
       return;
     }
     if (res.hasUpdate) {
