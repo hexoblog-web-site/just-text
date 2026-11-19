@@ -109,6 +109,13 @@
       '<div class="image-caption">这张图讲的是…</div><p>尾段</p>',
       null, '正文\n尾段');
 
+    run('全角数字与中文里的半角标点被规范',
+      '<p>２０２４年,营收１，２３４万元.</p>', null,
+      '2024年，营收1,234万元。');
+
+    run('关闭全角/半角标准化后保持原样',
+      '<p>２０２４年,营收</p>', { widthMode: 'off' }, '２０２４年,营收');
+
     // 统计信息
     (function () {
       var holder = document.createElement('div');

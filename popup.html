@@ -23,19 +23,30 @@
   <textarea id="text" spellcheck="false" placeholder="先在网页中选中一段文字，再打开本面板。文本可以直接编辑。"></textarea>
 
   <details class="options" id="optionsBox">
-    <summary>清洗选项 <span class="chev">⌄</span></summary>
+    <summary>清洗与排版 <span class="chev">⌄</span></summary>
+    <div class="opt-row">
+      <label for="widthMode">全角 / 半角</label>
+      <select id="widthMode" title="按中文排版习惯转换全角与半角字符">
+        <option value="smart">智能标准化（推荐）</option>
+        <option value="half">全角 → 半角</option>
+        <option value="full">半角 → 全角</option>
+        <option value="off">保持原样</option>
+      </select>
+    </div>
     <div class="opt-grid">
       <label><input type="checkbox" data-opt="keepParagraphBreak"> 保留段落换行</label>
       <label><input type="checkbox" data-opt="blankLine"> 段间保留空行</label>
       <label><input type="checkbox" data-opt="trimLines"> 去行首尾空白</label>
       <label><input type="checkbox" data-opt="collapseSpaces"> 合并连续空格</label>
       <label><input type="checkbox" data-opt="removeZeroWidth"> 去零宽字符</label>
-      <label><input type="checkbox" data-opt="stripAds"> 去广告 / 隐藏区块</label>
+      <label><input type="checkbox" data-opt="stripAds"> 去广告与隐藏</label>
       <label><input type="checkbox" data-opt="keepImageAlt"> 图片保留占位</label>
       <label><input type="checkbox" data-opt="appendLinkUrl"> 链接附加网址</label>
       <label><input type="checkbox" data-opt="joinWrappedLines"> 合并硬换行断句</label>
+      <label><input type="checkbox" data-opt="cjkSpacing"> 中英文间加空格</label>
+      <label><input type="checkbox" data-opt="dropCjkSpaces"> 去汉字间空格</label>
     </div>
-    <div class="opt-note">选项会保存，右键菜单与快捷键同样生效。</div>
+    <div class="opt-note">智能模式只改明显不规范的字符，数字、时间与网址不动。</div>
   </details>
 
   <div class="actions">

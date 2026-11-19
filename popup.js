@@ -45,6 +45,7 @@
   function statsLine(stats) {
     if (!stats) return '文本来自上次提取结果';
     var parts = [stats.chars + ' 字', stats.lines + ' 行', stats.paragraphs + ' 段'];
+    if (stats.widthFixed) parts.push('规范 ' + stats.widthFixed + ' 处');
     if (stats.images) parts.push('图片 ' + stats.images);
     if (stats.links) parts.push('链接 ' + stats.links);
     if (stats.headings) parts.push('标题 ' + stats.headings);
@@ -82,6 +83,8 @@
       var key = el.getAttribute('data-opt');
       el.checked = key === 'blankLine' ? options.maxBlankLines > 0 : !!options[key];
     });
+    var sel = $('widthMode');
+    if (sel) sel.value = options.widthMode || 'smart';
   }
 
   function loadOptions(done) {
@@ -114,6 +117,12 @@
       saveOptions();
       refresh(true, false);
     });
+  });
+
+  $('widthMode').addEventListener('change', function () {
+    options.widthMode = this.value;
+    saveOptions();
+    refresh(true, false);
   });
 
   /* 点图标自动复制、页面浮动图标为固定默认行为，不提供开关 */

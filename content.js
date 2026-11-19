@@ -310,6 +310,7 @@
   function statsLine(stats) {
     if (!stats) return '还没有读到内容';
     var parts = [stats.chars + ' 字', stats.lines + ' 行', stats.paragraphs + ' 段'];
+    if (stats.widthFixed) parts.push('规范 ' + stats.widthFixed + ' 处');
     if (stats.images) parts.push('去图片 ' + stats.images);
     if (stats.links) parts.push('去链接 ' + stats.links);
     if (stats.headings) parts.push('标题 ' + stats.headings);

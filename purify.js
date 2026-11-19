@@ -28,7 +28,11 @@
     stripAds: true,            // 去掉明显的广告容器
     joinWrappedLines: false,   // 合并被硬换行拆断的中文句子
     dropCode: true,            // 去掉代码片段 / HTML 源码碎片
-    dropCaptions: true         // 去掉图注、图片说明等非正文信息
+    dropCaptions: true,        // 去掉图注、图片说明等非正文信息
+    // 全角 / 半角：'smart' 智能标准化 | 'half' 全角转半角 | 'full' 半角转全角 | 'off' 不转换
+    widthMode: 'smart',
+    cjkSpacing: false,         // 中文与英文 / 数字之间补一个空格
+    dropCjkSpaces: false       // 去掉汉字之间被网页塞进来的空格
   };
 
   /** 完全不含正文文本、需要整体移除的元素 */
@@ -64,6 +68,123 @@
   var SENTENCE_END_RE = /[。！？!?；;：:…）)\]】」』”"'’.]$/;
   var LIST_START_RE = /^\s*(第[一二三四五六七八九十百\d]+[章节部分]|\d+[.、)]|[-*•·]|#{1,6}\s)/;
 
+  /* ---------------- 全角 / 半角 · 中文排版标准化 ---------------- */
+
+  var FULL_ALNUM_RE = /[\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A]/g;  // Ａ-Ｚ ａ-ｚ ０-９
+  var FULL_ASCII_RE = /[\uFF01-\uFF5E]/g;                            // ！ 到 ～
+  var FULL_MATH_RE = /[\uFF03-\uFF06\uFF0A\uFF0F\uFF1C-\uFF1E\uFF20\uFF3C\uFF3E\uFF3F\uFF5C]/g;
+  var CJK_CTX_SRC = '[\\u2018\\u2019\\u201C\\u201D\\u3001-\\u303F\\u2E80-\\u9FFF\\uF900-\\uFAFF\\uFF01-\\uFF60]';
+  var HAN_SRC = '[\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uF900-\\uFAFF]';
+  var HAN_ANY_RE = /[\u4E00-\u9FFF]/;
+  var ASCII_LETTER_RE = /[A-Za-z]/;
+  var PAREN_PAIR_RE = /\(([^()\n]{1,160})\)/g;
+  var ASCII_PUNCT = {
+    '\uFF0C': ', ', '\uFF0E': '. ', '\uFF1A': ': ',
+    '\uFF1B': '; ', '\uFF01': '! ', '\uFF1F': '? '
+  };
+  var CN_PUNCT = { ',': '\uFF0C', ';': '\uFF1B', '!': '\uFF01', '?': '\uFF1F' };
+
+  function halfChar(ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); }
+  function fullChar(ch) { return String.fromCharCode(ch.charCodeAt(0) + 0xFEE0); }
+
+  /** 展开替换模板里的 $1 / $& —— replace 回调返回的字符串不会被自动展开 */
+  function expandReplacement(template, args) {
+    return template.replace(/\$(\$|&|\d{1,2})/g, function (m, token) {
+      if (token === '$') return '$';
+      if (token === '&') return args[0];
+      var i = parseInt(token, 10);
+      return args[i] === undefined ? m : args[i];
+    });
+  }
+
+  /** 带计数的替换：只在结果真的变了才 +1，用来汇报「规范了 N 处」 */
+  function countReplace(text, re, repl, counter) {
+    return text.replace(re, function () {
+      var out = typeof repl === 'function'
+        ? repl.apply(null, arguments)
+        : expandReplacement(repl, arguments);
+      if (out !== arguments[0]) counter.n++;
+      return out;
+    });
+  }
+
+  /**
+   * 全角 / 半角与中文排版标准化。
+   *
+   * smart 模式只做「明显不规范」的转换，中文标点保持不动：
+   *   - 全角字母、数字、全角空格 -> 半角（２０２４ -> 2024）
+   *   - 全角数学 / 代码类符号 -> 半角（％ ／ ＝ -> % / =）
+   *   - 英文语境里的全角标点 -> 半角（Hello，world -> Hello, world）
+   *   - 中文语境里的半角标点 -> 全角（今天,好. -> 今天，好。）
+   *   - 全角标点两侧多余空格 -> 删除
+   * half / full 是用户显式选择的纯方向转换，不再判断语境。
+   */
+  function standardize(text, opts) {
+    var counter = { n: 0 };
+    var s = text;
+    var mode = opts.widthMode || 'off';
+
+    if (mode === 'half') {
+      s = countReplace(s, /\u3000/g, ' ', counter);
+      s = countReplace(s, FULL_ASCII_RE, function (ch) { return halfChar(ch); }, counter);
+      return { text: s, changes: counter.n };
+    }
+
+    if (mode === 'full') {
+      s = countReplace(s, /[\u0021-\u007E]/g, function (ch) { return fullChar(ch); }, counter);
+      return { text: s, changes: counter.n };
+    }
+
+    if (mode === 'smart') {
+      // 1) 全角字母数字、全角空格、全角数学符号
+      s = countReplace(s, /\u3000/g, ' ', counter);
+      s = countReplace(s, FULL_ALNUM_RE, halfChar, counter);
+      s = countReplace(s, FULL_MATH_RE, halfChar, counter);
+
+      // 2) 数字里的全角小数点 / 时间：１．５ -> 1.5，１２：３０ -> 12:30
+      s = countReplace(s, /(\d)\uFF0E(?=\d)/g, '$1.', counter);
+      s = countReplace(s, /(\d)\uFF1A(?=\d)/g, '$1:', counter);
+
+      // 3) 英文语境里的全角标点：Hello，world -> Hello, world
+      s = countReplace(s,
+        /([A-Za-z0-9])([\uFF0C\uFF0E\uFF1A\uFF1B\uFF01\uFF1F])(?=([A-Za-z0-9]))/g,
+        function (m, prev, p, next) {
+          var sep = ASCII_PUNCT[p];
+          if (/^\d$/.test(prev) && /^\d$/.test(next)) sep = sep.replace(' ', '');
+          return prev + sep;
+        }, counter);
+
+      // 4) 括号成对判断：括号内是中文才改成全角
+      s = countReplace(s, PAREN_PAIR_RE, function (m, inner) {
+        if (!HAN_ANY_RE.test(inner) || ASCII_LETTER_RE.test(inner)) return m;
+        return '\uFF08' + inner + '\uFF09';
+      }, counter);
+
+      // 5) 中文语境里的半角标点 -> 全角
+      s = countReplace(s, new RegExp('(' + CJK_CTX_SRC + ')[ \\t]*\\.{3,}', 'g'), '$1\u2026\u2026', counter);
+      s = countReplace(s, new RegExp('\\.{3,}(?=' + CJK_CTX_SRC + ')', 'g'), '\u2026\u2026', counter);
+      s = countReplace(s, new RegExp('(' + CJK_CTX_SRC + ')[ \\t]*([,;!?])', 'g'),
+        function (m, prev, p) { return prev + CN_PUNCT[p]; }, counter);
+      s = countReplace(s, new RegExp('(' + CJK_CTX_SRC + ')[ \\t]*:', 'g'), '$1\uFF1A', counter);
+      s = countReplace(s, new RegExp('(' + CJK_CTX_SRC + ')[ \\t]*\\.(?![0-9A-Za-z.])', 'g'), '$1\u3002', counter);
+
+      // 6) 全角标点两侧多余的空格
+      s = countReplace(s, /[ \t]+([\uFF0C\u3002\u3001\uFF1B\uFF1A\uFF01\uFF1F\uFF09\u3011\u300B\u300D\u300F\u201D\u2019\u2026])/g, '$1', counter);
+      s = countReplace(s, /([\uFF08\u3010\u300A\u300C\u300E\u201C\u2018])[ \t]+/g, '$1', counter);
+    }
+
+    // 7) 「盘古之白」式的可选排版整理
+    if (opts.dropCjkSpaces) {
+      s = countReplace(s, new RegExp('(' + HAN_SRC + ')[ \\t]+(?=' + HAN_SRC + ')', 'g'), '$1', counter);
+    }
+    if (opts.cjkSpacing) {
+      s = countReplace(s, new RegExp('(' + HAN_SRC + ')([A-Za-z0-9])', 'g'), '$1 $2', counter);
+      s = countReplace(s, new RegExp('([A-Za-z0-9])(' + HAN_SRC + ')', 'g'), '$1 $2', counter);
+    }
+
+    return { text: s, changes: counter.n };
+  }
+
   function mergeOptions(options) {
     var out = {};
     var key;
@@ -84,7 +205,7 @@
   function emptyStats() {
     return {
       removedTags: 0, images: 0, links: 0, headings: 0, tables: 0,
-      rawChars: 0, chars: 0, lines: 0, paragraphs: 0
+      rawChars: 0, chars: 0, lines: 0, paragraphs: 0, widthFixed: 0
     };
   }
 
@@ -177,7 +298,7 @@
   }
 
   /** 纯字符串归一化（可在 Node 中单测） */
-  function normalizeText(raw, options) {
+  function normalizeText(raw, options, stats) {
     var opts = mergeOptions(options);
     var s = String(raw == null ? '' : raw);
 
@@ -192,6 +313,11 @@
            .replace(ESCAPED_MARKUP_RE, '')
            .replace(ENTITY_RE, '');
     }
+
+    // 全角 / 半角与中文排版的标准化（在分行之前做，标点上下文才完整）
+    var std = standardize(s, opts);
+    s = std.text;
+    if (stats) stats.widthFixed = std.changes;
 
     var lines = s.split('\n');
     if (opts.trimLines) {
@@ -253,7 +379,7 @@
   }
 
   function finish(raw, opts, stats) {
-    var text = normalizeText(raw, opts);
+    var text = normalizeText(raw, opts, stats);
     stats.rawChars = raw.length;
     stats.chars = text.length;
     stats.lines = text ? text.split('\n').length : 0;
@@ -309,6 +435,7 @@
     DEFAULTS: DEFAULTS,
     mergeOptions: mergeOptions,
     normalizeText: normalizeText,
+    standardize: standardize,
     extractFromFragment: extractFromFragment,
     extractFromRange: extractFromRange,
     extractFromSelection: extractFromSelection,

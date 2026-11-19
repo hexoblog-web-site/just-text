@@ -69,3 +69,59 @@ test('边界输入', () => {
   assert.equal(PT.normalizeText('\n\n\n'), '');
   assert.equal(PT.normalizeText('单行文字'), '单行文字');
 });
+
+/* ---------------- 全角 / 半角标准化 ---------------- */
+
+test('smart：全角字母、数字、空格、数学符号转半角', () => {
+  assert.equal(PT.normalizeText('２０２４年１０月'), '2024年10月');
+  assert.equal(PT.normalizeText('ＡＢＣ与ｘｙｚ'), 'ABC与xyz');
+  assert.equal(PT.normalizeText('全角\u3000空格'), '全角 空格');
+  assert.equal(PT.normalizeText('增长％５０'), '增长%50');
+});
+
+test('smart：中文语境里的半角标点转全角', () => {
+  assert.equal(PT.normalizeText('今天,我们开会.散会!'), '今天，我们开会。散会！');
+  assert.equal(PT.normalizeText('注意:别迟到;要带伞?'), '注意：别迟到；要带伞？');
+  assert.equal(PT.normalizeText('他说...算了'), '他说……算了');
+});
+
+test('smart：英文语境里的全角标点转半角', () => {
+  assert.equal(PT.normalizeText('Hello，world！This is ok．'), 'Hello, world! This is ok．');
+});
+
+test('smart：数字、时间、网址、版本号不被误改', () => {
+  assert.equal(PT.normalizeText('价格１，０００元'), '价格1,000元');
+  assert.equal(PT.normalizeText('１２：３０ 开始'), '12:30 开始');
+  assert.equal(PT.normalizeText('放大１．５倍'), '放大1.5倍');
+  assert.equal(PT.normalizeText('访问 https://example.com/a?b=1 查看'), '访问 https://example.com/a?b=1 查看');
+  assert.equal(PT.normalizeText('版本 v1.2.3 发布'), '版本 v1.2.3 发布');
+});
+
+test('smart：中文括号成对转全角，代码括号保持原样', () => {
+  assert.equal(PT.normalizeText('详情见(图1)说明'), '详情见（图1）说明');
+  assert.equal(PT.normalizeText('函数 f(x) 的值'), '函数 f(x) 的值');
+});
+
+test('widthMode=half：全部转半角', () => {
+  assert.equal(PT.normalizeText('ＡＢＣ，１２３', { widthMode: 'half' }), 'ABC,123');
+});
+
+test('widthMode=full：半角转全角', () => {
+  assert.equal(PT.normalizeText('abc 123', { widthMode: 'full' }), 'ａｂｃ １２３');
+});
+
+test('widthMode=off：不做转换', () => {
+  assert.equal(PT.normalizeText('２０２４年,好', { widthMode: 'off' }), '２０２４年,好');
+});
+
+test('可选排版：中英文间加空格 / 去汉字间空格', () => {
+  assert.equal(PT.normalizeText('使用Chrome浏览器', { cjkSpacing: true }), '使用 Chrome 浏览器');
+  assert.equal(PT.normalizeText('这 是 一 段 文 字', { dropCjkSpaces: true }), '这是一段文字');
+  assert.equal(PT.normalizeText('使用Chrome浏览器'), '使用Chrome浏览器', '默认不改变');
+});
+
+test('统计规范化次数', () => {
+  const stats = { widthFixed: 0 };
+  PT.normalizeText('２０２４年,好', {}, stats);
+  assert.equal(stats.widthFixed, 5); // 4 个全角数字 + 1 个半角逗号
+});

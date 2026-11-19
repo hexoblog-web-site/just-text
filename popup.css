@@ -119,11 +119,37 @@ textarea:focus { border-color: #7d92e8; box-shadow: 0 0 0 3px rgba(79, 107, 255,
 .chev { float: right; color: #98a2b3; }
 .options[open] .chev { transform: rotate(180deg); }
 
+.opt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px 6px;
+}
+.opt-row label {
+  flex: none;
+  font-size: 11.5px;
+  color: #4b5563;
+}
+.opt-row select {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid #dde4f0;
+  border-radius: 7px;
+  background: #fff;
+  color: #374151;
+  font-family: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  outline: none;
+}
+.opt-row select:focus { border-color: #7d92e8; box-shadow: 0 0 0 3px rgba(79, 107, 255, .1); }
+
 .opt-grid {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: 2px 6px;
-  padding: 2px 11px 10px;
+  gap: 1px 6px;
+  padding: 1px 11px 8px;
 }
 .opt-grid label {
   display: flex;
@@ -132,7 +158,7 @@ textarea:focus { border-color: #7d92e8; box-shadow: 0 0 0 3px rgba(79, 107, 255,
   font-size: 11.5px;
   color: #4b5563;
   cursor: pointer;
-  padding: 3px 0;
+  padding: 2px 0;
   white-space: nowrap;
 }
 .opt-grid input { margin: 0; accent-color: #4f6bff; }

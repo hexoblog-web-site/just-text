@@ -33,7 +33,7 @@ const STUB = `
   // 最小 chrome API 桩，让 popup.js 能在普通页面里跑起来
   window.chrome = {
     runtime: {
-      getManifest: function () { return { version: '1.2.1' }; },
+      getManifest: function () { return { version: '1.3.0' }; },
       sendMessage: function (msg, cb) { if (cb) cb({ ok: false, message: 'stub' }); },
       lastError: null,
       onMessage: { addListener: function () {} }

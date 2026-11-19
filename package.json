@@ -1,6 +1,6 @@
 {
   "name": "just-text",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "private": true,
   "description": "选中网页文章，一键只保留纯文本的 Chromium 扩展（搜狗 / Edge / Chrome）",
   "license": "MIT",

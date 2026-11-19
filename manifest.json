@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Just Text · 只要文字",
   "short_name": "只要文字",
-  "version": "1.2.2",
-  "description": "选中网页文章，一键只保留纯文本：清除字体、颜色、链接、图片、脚本与样式。支持搜狗、Edge、Chrome 等 Chromium 浏览器。",
+  "version": "1.3.0",
+  "description": "选中网页文章，一键只保留纯文本，并按中文排版习惯规范全角/半角：清除字体、颜色、链接、图片、脚本与样式。支持搜狗、Edge、Chrome 等 Chromium 浏览器。",
   "author": "hexoblog-web-site",
   "homepage_url": "https://github.com/hexoblog-web-site/just-text",
   "update_url": "https://cdn.jsdelivr.net/gh/hexoblog-web-site/just-text@main/updates.xml",
@@ -26,8 +26,13 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["purify.js", "content.js"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "purify.js",
+        "content.js"
+      ],
       "run_at": "document_idle",
       "all_frames": false
     }
@@ -40,7 +45,9 @@
     "scripting",
     "downloads"
   ],
-  "host_permissions": ["https://api.github.com/*"],
+  "host_permissions": [
+    "https://api.github.com/*"
+  ],
   "commands": {
     "pt-copy": {
       "suggested_key": {
