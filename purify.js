@@ -122,7 +122,7 @@
   function standardize(text, opts) {
     var counter = { n: 0 };
     var s = text;
-    var mode = opts.widthMode || 'off';
+    var mode = (opts && opts.widthMode) || 'off';
 
     if (mode === 'half') {
       s = countReplace(s, /\u3000/g, ' ', counter);
