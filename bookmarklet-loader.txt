@@ -1,0 +1,35 @@
+javascript:(function(){
+var K='__JUST_TEXT_BOOKMARKLET_RUNNING__';
+if(window[K])return;
+var done=false;
+function mark(){if(done)return false;done=true;window[K]=true;return true}
+function toast(m,err){
+try{
+var h=document.getElementById('pt-bm-toast');
+if(!h){h=document.createElement('div');h.id='pt-bm-toast';h.style.cssText='position:fixed;z-index:2147483647;top:16px;left:50%;transform:translateX(-50%);background:'+(err?'#b42318':'#18233a')+';color:#fff;padding:9px 16px;border-radius:10px;font:13px/1.4 sans-serif;box-shadow:0 8px 24px rgba(15,23,42,.24);white-space:nowrap;pointer-events:none';(document.body||document.documentElement).appendChild(h)}
+h.textContent=m;clearTimeout(h._t);h._t=setTimeout(function(){if(h.parentNode)h.parentNode.removeChild(h)},2600)
+}catch(e){try{console.log('[Just Text]',m)}catch(x){}}
+}
+function copy(t){
+return new Promise(function(res){
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){res(true)},function(){res(legacy())})}
+else res(legacy());
+function legacy(){var a=null;try{a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:-99999px;opacity:0';(document.body||document.documentElement).appendChild(a);a.focus();a.select();return document.execCommand('copy')}catch(e){return false}finally{if(a&&a.parentNode)a.parentNode.removeChild(a)}}
+})}
+// 内联兜底：远程脚本加载失败时的极简清洗（去零宽/nbsp、全角转半角、合并空行）
+function fallback(){
+if(!mark())return;
+var sel=window.getSelection();
+if(!sel||sel.isCollapsed||!String(sel).trim()){toast('请先选中要复制的文字',true);return}
+var t=sel.toString().replace(/[\u200B-\u200D\uFEFF\u3000]/g,' ').replace(/\u00A0/g,' ').replace(/\r/g,'');
+t=t.replace(/[\uFF01-\uFF5E]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-0xFEE0)});
+t=t.split('\n').map(function(l){return l.trim().replace(/ {2,}/g,' ')}).filter(function(l,i,a){return l!==''||(a[i-1]!=='')}).join('\n').trim();
+if(!t){toast('选区里没有可提取的文字',true);return}
+copy(t).then(function(ok){toast(ok?'已复制(精简版) · '+t.length+' 字':'复制失败，请检查页面权限',!ok)})
+}
+var s=document.createElement('script');
+s.src='https://cdn.jsdelivr.net/gh/hexoblog-web-site/just-text@main/bookmarklet.js?t='+Date.now();
+s.onerror=fallback;
+(document.head||document.body).appendChild(s);
+setTimeout(function(){if(!done&&!window.PureText)fallback()},3000);
+})();

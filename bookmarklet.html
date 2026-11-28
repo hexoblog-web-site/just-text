@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>只要文字 · 书签版安装</title>
+<style>
+  :root{--bg:#f7f8fa;--card:#fff;--text:#1a1d24;--muted:#666b76;--line:#e3e6ec;--brand:#5b5bd6;--brand-soft:#eeeefc;--ok:#0f7b5a;--err:#b42318}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:40px 20px 64px}
+  h1{font-size:26px;margin:0 0 6px}
+  h2{font-size:17px;margin:28px 0 10px}
+  .sub{color:var(--muted);margin:0 0 28px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;margin:16px 0}
+  .drag{display:inline-block;background:var(--brand);color:#fff;padding:12px 22px;border-radius:10px;font-weight:500;cursor:grab;text-decoration:none;user-select:none}
+  .drag:active{cursor:grabbing}
+  .steps{margin:0;padding-left:22px}
+  .steps li{margin:8px 0}
+  code{background:var(--brand-soft);color:var(--brand);padding:2px 6px;border-radius:5px;font:13px/1.5 ui-monospace,Consolas,monospace;word-break:break-all}
+  .note{background:#fff9e8;border:1px solid #f5e2a8;border-radius:10px;padding:14px 16px;color:#6b5312;margin:16px 0}
+  .ok{color:var(--ok)}
+  .err{color:var(--err)}
+  .ver{color:var(--muted);font-size:13px;margin-top:20px}
+  details{margin-top:12px}
+  summary{cursor:pointer;color:var(--brand)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>只要文字 · 书签版</h1>
+  <p class="sub">选中网页文字，点一下书签，纯文本进剪贴板。不用装扩展、不用开发者模式，所有浏览器通用。</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">1. 把这个按钮拖到书签栏</h2>
+    <a class="drag" href="javascript:(function()%7B%0Avar%20K%3D'__JUST_TEXT_BOOKMARKLET_RUNNING__'%3B%0Aif(window%5BK%5D)return%3B%0Avar%20done%3Dfalse%3B%0Afunction%20mark()%7Bif(done)return%20false%3Bdone%3Dtrue%3Bwindow%5BK%5D%3Dtrue%3Breturn%20true%7D%0Afunction%20toast(m%2Cerr)%7B%0Atry%7B%0Avar%20h%3Ddocument.getElementById('pt-bm-toast')%3B%0Aif(!h)%7Bh%3Ddocument.createElement('div')%3Bh.id%3D'pt-bm-toast'%3Bh.style.cssText%3D'position%3Afixed%3Bz-index%3A2147483647%3Btop%3A16px%3Bleft%3A50%25%3Btransform%3AtranslateX(-50%25)%3Bbackground%3A'%2B(err%3F'%23b42318'%3A'%2318233a')%2B'%3Bcolor%3A%23fff%3Bpadding%3A9px%2016px%3Bborder-radius%3A10px%3Bfont%3A13px%2F1.4%20sans-serif%3Bbox-shadow%3A0%208px%2024px%20rgba(15%2C23%2C42%2C.24)%3Bwhite-space%3Anowrap%3Bpointer-events%3Anone'%3B(document.body%7C%7Cdocument.documentElement).appendChild(h)%7D%0Ah.textContent%3Dm%3BclearTimeout(h._t)%3Bh._t%3DsetTimeout(function()%7Bif(h.parentNode)h.parentNode.removeChild(h)%7D%2C2600)%0A%7Dcatch(e)%7Btry%7Bconsole.log('%5BJust%20Text%5D'%2Cm)%7Dcatch(x)%7B%7D%7D%0A%7D%0Afunction%20copy(t)%7B%0Areturn%20new%20Promise(function(res)%7B%0Aif(navigator.clipboard%26%26navigator.clipboard.writeText)%7Bnavigator.clipboard.writeText(t).then(function()%7Bres(true)%7D%2Cfunction()%7Bres(legacy())%7D)%7D%0Aelse%20res(legacy())%3B%0Afunction%20legacy()%7Bvar%20a%3Dnull%3Btry%7Ba%3Ddocument.createElement('textarea')%3Ba.value%3Dt%3Ba.setAttribute('readonly'%2C'')%3Ba.style.cssText%3D'position%3Afixed%3Btop%3A0%3Bleft%3A-99999px%3Bopacity%3A0'%3B(document.body%7C%7Cdocument.documentElement).appendChild(a)%3Ba.focus()%3Ba.select()%3Breturn%20document.execCommand('copy')%7Dcatch(e)%7Breturn%20false%7Dfinally%7Bif(a%26%26a.parentNode)a.parentNode.removeChild(a)%7D%7D%0A%7D)%7D%0A%2F%2F%20%E5%86%85%E8%81%94%E5%85%9C%E5%BA%95%EF%BC%9A%E8%BF%9C%E7%A8%8B%E8%84%9A%E6%9C%AC%E5%8A%A0%E8%BD%BD%E5%A4%B1%E8%B4%A5%E6%97%B6%E7%9A%84%E6%9E%81%E7%AE%80%E6%B8%85%E6%B4%97%EF%BC%88%E5%8E%BB%E9%9B%B6%E5%AE%BD%2Fnbsp%E3%80%81%E5%85%A8%E8%A7%92%E8%BD%AC%E5%8D%8A%E8%A7%92%E3%80%81%E5%90%88%E5%B9%B6%E7%A9%BA%E8%A1%8C%EF%BC%89%0Afunction%20fallback()%7B%0Aif(!mark())return%3B%0Avar%20sel%3Dwindow.getSelection()%3B%0Aif(!sel%7C%7Csel.isCollapsed%7C%7C!String(sel).trim())%7Btoast('%E8%AF%B7%E5%85%88%E9%80%89%E4%B8%AD%E8%A6%81%E5%A4%8D%E5%88%B6%E7%9A%84%E6%96%87%E5%AD%97'%2Ctrue)%3Breturn%7D%0Avar%20t%3Dsel.toString().replace(%2F%5B%5Cu200B-%5Cu200D%5CuFEFF%5D%2Fg%2C'').replace(%2F%5Cu00A0%2Fg%2C'%20').replace(%2F%5Cr%2Fg%2C'')%3B%0At%3Dt.replace(%2F%5B%5CuFF01-%5CuFF5E%5D%2Fg%2Cfunction(c)%7Breturn%20String.fromCharCode(c.charCodeAt(0)-0xFEE0)%7D)%3B%0At%3Dt.split('%5Cn').map(function(l)%7Breturn%20l.trim().replace(%2F%20%7B2%2C%7D%2Fg%2C'%20')%7D).filter(function(l%2Ci%2Ca)%7Breturn%20l!%3D%3D''%7C%7C(a%5Bi-1%5D!%3D%3D'')%7D).join('%5Cn').trim()%3B%0Aif(!t)%7Btoast('%E9%80%89%E5%8C%BA%E9%87%8C%E6%B2%A1%E6%9C%89%E5%8F%AF%E6%8F%90%E5%8F%96%E7%9A%84%E6%96%87%E5%AD%97'%2Ctrue)%3Breturn%7D%0Acopy(t).then(function(ok)%7Btoast(ok%3F'%E5%B7%B2%E5%A4%8D%E5%88%B6(%E7%B2%BE%E7%AE%80%E7%89%88)%20%C2%B7%20'%2Bt.length%2B'%20%E5%AD%97'%3A'%E5%A4%8D%E5%88%B6%E5%A4%B1%E8%B4%A5%EF%BC%8C%E8%AF%B7%E6%A3%80%E6%9F%A5%E9%A1%B5%E9%9D%A2%E6%9D%83%E9%99%90'%2C!ok)%7D)%0A%7D%0Avar%20s%3Ddocument.createElement('script')%3B%0As.src%3D'https%3A%2F%2Fcdn.jsdelivr.net%2Fgh%2Fhexoblog-web-site%2Fjust-text%40main%2Fbookmarklet.js%3Ft%3D'%2BDate.now()%3B%0As.onerror%3Dfallback%3B%0A(document.head%7C%7Cdocument.body).appendChild(s)%3B%0AsetTimeout(function()%7Bif(!done%26%26!window.PureText)fallback()%7D%2C3000)%3B%0A%7D)()%3B" onclick="return false;" title="按住我拖到书签栏">📌 拖我到书签栏</a>
+    <p style="color:var(--muted);margin:12px 0 0;font-size:14px">书签栏没显示？按 <code>Ctrl+Shift+B</code>（Mac: <code>Cmd+Shift+B</code>）打开。</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">2. 怎么用</h2>
+    <ol class="steps">
+      <li>在任意网页选中一段文字</li>
+      <li>点书签栏里的「只要文字」</li>
+      <li>提示「已复制 · N 字」→ 去粘贴即可</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">关于升级</h2>
+    <p>这个书签只有一句「去网上拿脚本来执行」，真正的清洗逻辑在服务器上。</p>
+    <p class="ok">✅ 作者更新时，你什么都不用做——下次点书签自动就是新版。</p>
+    <p>需要联网。万一某个网站禁止加载外部脚本，书签里自带一份精简核心逻辑兜底，基础功能仍可用。</p>
+    <details>
+      <summary>查看脚本地址</summary>
+      <p><code>https://cdn.jsdelivr.net/gh/hexoblog-web-site/just-text@main/bookmarklet.js</code></p>
+    </details>
+  </div>
+
+  <div class="note">
+    <strong>和浏览器扩展的区别：</strong>书签版拿不到右键菜单和全局快捷键，但胜在零安装、全浏览器通用。想要完整功能可以装扩展版。
+  </div>
+
+  <p class="ver">版本 1.3.0 · <a href="https://github.com/hexoblog-web-site/just-text">源码仓库</a></p>
+</div>
+</body>
+</html>

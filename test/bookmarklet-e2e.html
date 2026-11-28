@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>bookmarklet E2E 测试页</title>
+<style>
+  body{font:16px/1.8 sans-serif;max-width:800px;margin:40px auto;padding:0 20px}
+  #article{padding:20px;background:#f5f5f5;border-radius:8px}
+  #result{margin-top:20px;padding:14px;background:#eef7ee;border-radius:8px;white-space:pre-wrap;min-height:40px}
+  button{padding:8px 14px;margin:4px;font-size:14px;cursor:pointer}
+  .hidden{position:absolute;left:-99999px}
+</style>
+</head>
+<body>
+<h1>Bookmarklet 端到端测试</h1>
+<p>下面的文章用于模拟选中文字。点击按钮会自动选中它，再执行 bookmarklet 逻辑验证复制结果。</p>
+
+<div id="article">
+  <p>这是一段测　试文字，包含全角空格와 半角标点,还有 ＨＴＭＬ 标签 &lt;div&gt; 碎片。</p>
+  <p>第二段中文内容和 English words 混排，用来验证智能全半角转换是否生效。</p>
+</div>
+
+<button id="btn-select">1. 选中文章</button>
+<button id="btn-run">2. 执行 bookmarklet（本地脚本）</button>
+<button id="btn-fallback">2b. 执行内联兜底逻辑</button>
+
+<h3>剪贴板内容 / 提取结果：</h3>
+<div id="result">（尚未执行）</div>
+
+<script src="/bookmarklet.js" id="core-script" style="display:none"></script>
+<script>
+var resultEl = document.getElementById('result');
+document.getElementById('btn-select').onclick = function(){
+  var range = document.createRange();
+  range.selectNodeContents(document.getElementById('article'));
+  var sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  resultEl.textContent = '（已选中，点步骤 2 执行）';
+};
+// 用 fetch 拦截 clipboard 写入，便于自动化断言
+var lastCopied = null;
+Object.defineProperty(navigator, 'clipboard', {
+  value: { writeText: function(t){ lastCopied = t; return Promise.resolve(); } },
+  configurable: true
+});
+document.getElementById('btn-run').onclick = function(){
+  var sel = window.getSelection();
+  var r = window.PureText.extractFromSelection(sel, {});
+  navigator.clipboard.writeText(r.text).then(function(){
+    resultEl.textContent = '【远程核心脚本结果】\n' + lastCopied;
+    window.__TEST_RESULT__ = lastCopied;
+  });
+};
+document.getElementById('btn-fallback').onclick = function(){
+  // 复刻 loader 里的内联兜底清洗逻辑
+  var sel = window.getSelection();
+  var t = sel.toString()
+    .replace(/[\u200B-\u200D\uFEFF\u3000]/g, ' ')
+    .replace(/\u00A0/g, ' ').replace(/\r/g, '');
+  t = t.replace(/[\uFF01-\uFF5E]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+  t = t.split('\n').map(function(l){ return l.trim().replace(/ {2,}/g,' '); })
+        .filter(function(l,i,a){ return l !== '' || (a[i-1] !== ''); }).join('\n').trim();
+  navigator.clipboard.writeText(t).then(function(){
+    resultEl.textContent = '【内联兜底结果】\n' + lastCopied;
+    window.__TEST_RESULT__ = lastCopied;
+  });
+};
+</script>
+</body>
+</html>

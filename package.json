@@ -14,7 +14,9 @@
     "test:unit": "node --test test/normalize.test.js",
     "test:dom": "node tools/run-dom-test.js",
     "test:layout": "node tools/check-popup-layout.js",
-    "test:all": "npm test && npm run test:dom && npm run test:layout",
+    "test:all": "npm test && npm run test:dom && npm run test:layout && npm run test:bookmarklet",
+    "test:bookmarklet": "node tools/test-bookmarklet-e2e.js",
+    "build:bookmarklet": "node tools/build-bookmarklet.js",
     "check:update": "node tools/check-update.js",
     "publish:update": "node tools/publish-update.js",
     "pack": "node tools/pack.js"
